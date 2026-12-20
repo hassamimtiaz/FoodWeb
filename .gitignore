@@ -1,0 +1,23 @@
+# dependencies
+node_modules/
+.pnpm-store/
+
+# build output
+.next/
+out/
+dist/
+*.tsbuildinfo
+next-env.d.ts
+.turbo/
+
+# env files: only examples are committed
+.env*
+!.env.example
+
+# logs and OS files
+*.log
+.DS_Store
+
+# supabase local state
+supabase/.temp/
+supabase/.branches/

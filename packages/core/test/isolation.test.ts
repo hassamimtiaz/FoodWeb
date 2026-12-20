@@ -1,0 +1,153 @@
+// Tenant isolation (spec 10.6, SEC-001), run as the real runtime roles, never as postgres.
+// Needs the local stack with fixtures: pnpm db:start && pnpm db:reset:local.
+import { execFileSync } from "node:child_process";
+import pg from "pg";
+import { afterAll, describe, expect, it } from "vitest";
+import { tenantTransaction } from "../src/db";
+
+const url = (user: string) => `postgresql://${user}@127.0.0.1:54322/postgres`;
+const owner = new pg.Pool({ connectionString: url("postgres:postgres"), max: 1 });
+const app = new pg.Pool({ connectionString: url("app_runtime_login:local-app-runtime"), max: 2 });
+const platform = new pg.Pool({ connectionString: url("platform_runtime_login:local-platform-runtime"), max: 1 });
+afterAll(() => Promise.all([owner.end(), app.end(), platform.end()]));
+
+const A = "00000000-0000-4000-a000-00000000000a";
+const B = "00000000-0000-4000-a000-00000000000b";
+const B_ITEM = "00000000-0000-4000-9000-0000000000b1";
+const B_CATEGORY = "00000000-0000-4000-f000-0000000000b1";
+const A_CATEGORY = "00000000-0000-4000-f000-0000000000a1";
+
+const asTenant = <T>(tenantId: string, work: (db: pg.PoolClient) => Promise<T>) =>
+  tenantTransaction(app, { tenantId }, work);
+
+const newItem = (tenantId: string, categoryId: string, slug: string) => ({
+  text: `insert into app.menu_items (tenant_id, category_id, name, slug, base_price_minor)
+         values ($1, $2, 'Test item', $3, 100) returning id`,
+  values: [tenantId, categoryId, slug],
+});
+
+describe("reads", () => {
+  it("each tenant sees only its own rows", async () => {
+    const a = await asTenant(A, async (db) => (await db.query("select distinct tenant_id from app.menu_items")).rows);
+    const b = await asTenant(B, async (db) => (await db.query("select distinct tenant_id from app.menu_items")).rows);
+    expect(a).toEqual([{ tenant_id: A }]);
+    expect(b).toEqual([{ tenant_id: B }]);
+  });
+
+  it("A cannot read B's item by its exact id", async () => {
+    const rows = await asTenant(A, async (db) =>
+      (await db.query("select id from app.menu_items where id = $1", [B_ITEM])).rows,
+    );
+    expect(rows).toEqual([]);
+  });
+
+  it("A sees only its own local tenant record", async () => {
+    const rows = await asTenant(A, async (db) => (await db.query("select id from app.tenants")).rows);
+    expect(rows).toEqual([{ id: A }]);
+  });
+
+  it("without tenant context nothing is visible", async () => {
+    for (const table of ["tenants", "branches", "categories", "menu_items"]) {
+      const { rows } = await app.query(`select count(*)::int as n from app.${table}`);
+      expect(rows[0].n, table).toBe(0);
+    }
+  });
+});
+
+describe("writes", () => {
+  it("A cannot insert a row for B", async () => {
+    await expect(asTenant(A, (db) => db.query(newItem(B, B_CATEGORY, "x-for-b")))).rejects.toThrow(/row-level security/);
+  });
+
+  it("A cannot link its item to B's category (composite FK)", async () => {
+    await expect(asTenant(A, (db) => db.query(newItem(A, B_CATEGORY, "x-cross")))).rejects.toThrow(/foreign key/);
+  });
+
+  it("A cannot update or move B's item", async () => {
+    const updated = await asTenant(A, async (db) =>
+      (await db.query("update app.menu_items set name = 'hacked' where id = $1", [B_ITEM])).rowCount,
+    );
+    expect(updated).toBe(0);
+    await expect(
+      asTenant(B, (db) => db.query("update app.menu_items set tenant_id = $1 where id = $2", [A, B_ITEM])),
+    ).rejects.toThrow(/row-level security/);
+  });
+
+  it("writes without tenant context are rejected", async () => {
+    await expect(app.query(newItem(A, A_CATEGORY, "x-no-context"))).rejects.toThrow(/row-level security/);
+  });
+
+  it("the runtime cannot delete catalog rows", async () => {
+    await expect(asTenant(A, (db) => db.query("delete from app.menu_items"))).rejects.toThrow(/permission denied/);
+  });
+
+  it("a valid write inside the tenant works and is rolled back on error", async () => {
+    await expect(
+      asTenant(A, async (db) => {
+        await db.query(newItem(A, A_CATEGORY, "x-rolled-back"));
+        throw new Error("abort");
+      }),
+    ).rejects.toThrow("abort");
+    const { rows } = await owner.query("select count(*)::int as n from app.menu_items where slug = 'x-rolled-back'");
+    expect(rows[0].n).toBe(0);
+  });
+});
+
+describe("plane separation", () => {
+  it("the app runtime cannot read the control plane", async () => {
+    await expect(app.query("select * from platform.tenants")).rejects.toThrow(/permission denied/);
+  });
+
+  it("the platform runtime cannot read business data", async () => {
+    await expect(platform.query("select * from app.menu_items")).rejects.toThrow(/permission denied/);
+  });
+});
+
+describe("Supabase Data API", () => {
+  const status = JSON.parse(execFileSync("pnpm", ["exec", "supabase", "status", "-o", "json"], { encoding: "utf8" }));
+  const apiUrl: string = status.API_URL;
+  const key: string = status.PUBLISHABLE_KEY ?? status.ANON_KEY;
+
+  it.each(["app", "platform"])("cannot reach the %s schema with the public key", async (schema) => {
+    const res = await fetch(`${apiUrl}/rest/v1/tenants?select=*`, {
+      headers: { apikey: key, Authorization: `Bearer ${key}`, "Accept-Profile": schema },
+    });
+    expect(res.ok).toBe(false);
+    // PGRST106 = schema not exposed. A wrong key would give a different error.
+    expect((await res.json()).code).toBe("PGRST106");
+  });
+});
+
+describe("schema guard (fails when a new table skips the rules)", () => {
+  it("every app table has forced RLS, tenant_id and a policy; no grants to browser roles", async () => {
+    const { rows } = await owner.query(`
+      select c.relname,
+             c.relrowsecurity and c.relforcerowsecurity as rls,
+             exists (select 1 from pg_attribute a where a.attrelid = c.oid and a.attname = 'tenant_id' and a.attnotnull) as tenant_col,
+             exists (select 1 from pg_policies p where p.schemaname = 'app' and p.tablename = c.relname) as policy,
+             (select count(*) from information_schema.role_table_grants g
+               where g.table_schema = 'app' and g.table_name = c.relname
+                 and g.grantee in ('anon', 'authenticated', 'service_role', 'PUBLIC'))::int as browser_grants
+      from pg_class c where c.relnamespace = 'app'::regnamespace and c.relkind = 'r'`);
+    for (const r of rows) {
+      expect(r.rls, r.relname).toBe(true);
+      expect(r.policy, r.relname).toBe(true);
+      expect(r.browser_grants, r.relname).toBe(0);
+      if (r.relname !== "tenants") expect(r.tenant_col, r.relname).toBe(true);
+    }
+  });
+
+  it("every platform table has forced RLS and no grants to browser roles", async () => {
+    const { rows } = await owner.query(`
+      select c.relname, c.relrowsecurity and c.relforcerowsecurity as rls,
+             (select count(*) from information_schema.role_table_grants g
+               where g.table_schema = 'platform' and g.table_name = c.relname
+                 and g.grantee in ('anon', 'authenticated', 'service_role', 'PUBLIC'))::int as browser_grants
+      from pg_class c where c.relnamespace = 'platform'::regnamespace and c.relkind = 'r'`);
+    expect(rows.length).toBeGreaterThan(0);
+    for (const r of rows) {
+      expect(r.rls, r.relname).toBe(true);
+      expect(r.browser_grants, r.relname).toBe(0);
+    }
+  });
+});

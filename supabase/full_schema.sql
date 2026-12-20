@@ -1,0 +1,318 @@
+-- GENERATED FILE, do not edit. Rebuild with: pnpm db:schema
+-- Complete schema for a NEW, EMPTY Supabase project. Existing databases: use pnpm db:push.
+-- Includes migrations up to: 20261221000400_app_catalog.sql
+
+-- >>> 20261221000100_platform_schema.sql
+
+-- PLATFORM (control plane): schema and its runtime role. Tables arrive in M1.
+-- Private: never exposed through the Supabase Data API, no browser roles.
+
+create schema if not exists platform;
+revoke all on schema platform from public, anon, authenticated, service_role;
+
+-- Roles are cluster-wide and survive a local `db reset`, hence "if not exists".
+-- NOLOGIN group role; login users are created per environment, outside migrations
+-- (scripts/sql/local-runtime-logins.sql locally, docs/runbooks for production).
+do $$
+begin
+  if not exists (select from pg_roles where rolname = 'platform_runtime') then
+    create role platform_runtime nologin noinherit nosuperuser nocreatedb nocreaterole nobypassrls;
+  end if;
+end
+$$;
+
+grant usage on schema platform to platform_runtime;
+
+-- Objects created here later must not become visible to browser roles by default.
+alter default privileges in schema platform revoke all on tables from public, anon, authenticated, service_role;
+alter default privileges in schema platform revoke all on sequences from public, anon, authenticated, service_role;
+alter default privileges in schema platform revoke execute on functions from public, anon, authenticated, service_role;
+
+-- >>> 20261221000200_app_schema.sql
+
+-- APP (data plane): schema, runtime role and the tenant context function (spec 10.4).
+-- Runs unchanged on every shared and dedicated deployment.
+
+create schema if not exists app;
+revoke all on schema app from public, anon, authenticated, service_role;
+
+do $$
+begin
+  if not exists (select from pg_roles where rolname = 'app_runtime') then
+    create role app_runtime nologin noinherit nosuperuser nocreatedb nocreaterole nobypassrls;
+  end if;
+end
+$$;
+
+grant usage on schema app to app_runtime;
+
+alter default privileges in schema app revoke all on tables from public, anon, authenticated, service_role;
+alter default privileges in schema app revoke all on sequences from public, anon, authenticated, service_role;
+alter default privileges in schema app revoke execute on functions from public, anon, authenticated, service_role;
+
+-- The tenant for the current transaction, set by tenantTransaction() with
+-- set_config('app.tenant_id', ..., true). NULL when unset, so RLS policies
+-- comparing against it match nothing: missing context fails closed.
+create function app.current_tenant_id()
+returns uuid
+language sql
+stable
+security invoker
+set search_path = pg_catalog
+as $$
+  select nullif(current_setting('app.tenant_id', true), '')::uuid
+$$;
+
+revoke all on function app.current_tenant_id() from public;
+grant execute on function app.current_tenant_id() to app_runtime;
+
+-- >>> 20261221000300_platform_registry.sql
+
+-- PLATFORM: control-plane registry (spec 9.1, 10.2): identities, deployments, tenants,
+-- domains, memberships, invitations, audit. Plans and provisioning jobs arrive in M2.
+-- Status columns use text + CHECK, as in the spec, so values can be added without enum DDL.
+
+create table platform.identities (
+  id uuid primary key default gen_random_uuid(),
+  -- The verified token issuer and subject; email is never the durable key (spec 6.1).
+  auth_issuer text not null,
+  auth_subject text not null,
+  -- Last email seen in a verified token. Display and invitation matching only.
+  email text,
+  status text not null default 'active' check (status in ('active', 'disabled')),
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  unique (auth_issuer, auth_subject)
+);
+
+create table platform.platform_memberships (
+  identity_id uuid primary key references platform.identities(id),
+  role text not null check (role in ('owner', 'support')),
+  status text not null default 'active' check (status in ('active', 'disabled')),
+  created_at timestamptz not null default now()
+);
+
+create table platform.deployments (
+  id uuid primary key default gen_random_uuid(),
+  name text not null unique,
+  kind text not null check (kind in ('shared', 'dedicated')),
+  environment text not null check (environment in ('development', 'staging', 'production')),
+  project_ref text not null,
+  region text not null,
+  -- References to secrets held outside the database, never the secrets themselves.
+  db_secret_ref text not null,
+  storage_secret_ref text not null,
+  schema_version text not null,
+  status text not null check (status in ('provisioning', 'ready', 'draining', 'unavailable', 'retired')),
+  created_at timestamptz not null default now(),
+  unique (environment, project_ref)
+);
+
+create table platform.tenants (
+  id uuid primary key default gen_random_uuid(),
+  name text not null check (length(name) between 1 and 100),
+  slug text not null unique check (slug ~ '^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$' and slug !~ '--'),
+  deployment_id uuid not null references platform.deployments(id),
+  routing_revision bigint not null default 1 check (routing_revision > 0),
+  status text not null check (status in
+    ('approved', 'provisioning', 'provisioning_failed', 'onboarding', 'active', 'suspended', 'migrating', 'archived')),
+  created_by uuid references platform.identities(id),
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+create index tenants_deployment_id_idx on platform.tenants(deployment_id);
+
+create table platform.tenant_domains (
+  id uuid primary key default gen_random_uuid(),
+  tenant_id uuid not null references platform.tenants(id),
+  hostname text not null unique check (hostname = lower(hostname) and hostname !~ '[/:@?#\s]'),
+  type text not null check (type in ('platform_subdomain', 'custom')),
+  provider_ref text,
+  status text not null check (status in ('pending', 'verified', 'active', 'failed', 'disabled')),
+  tls_ready boolean not null default false,
+  is_primary boolean not null default false,
+  verified_at timestamptz,
+  created_at timestamptz not null default now(),
+  check (status <> 'active' or (tls_ready and verified_at is not null))
+);
+
+create index tenant_domains_tenant_id_idx on platform.tenant_domains(tenant_id);
+create unique index tenant_domains_one_active_primary
+  on platform.tenant_domains(tenant_id) where is_primary and status = 'active';
+
+create table platform.tenant_memberships (
+  tenant_id uuid not null references platform.tenants(id),
+  identity_id uuid not null references platform.identities(id),
+  role text not null check (role in ('owner', 'admin', 'branch_manager', 'cashier', 'kitchen', 'inventory_manager')),
+  scope text not null check (scope in ('all', 'assigned')),
+  status text not null check (status in ('invited', 'active', 'disabled')),
+  version bigint not null default 1 check (version > 0),
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  primary key (tenant_id, identity_id),
+  -- Owners always see every branch.
+  check (role <> 'owner' or scope = 'all')
+);
+
+create index tenant_memberships_identity_idx on platform.tenant_memberships(identity_id, status);
+
+-- branch_id lives in the data plane; the API validates it (no cross-plane FK, spec 4.4).
+create table platform.membership_branch_grants (
+  tenant_id uuid not null,
+  identity_id uuid not null,
+  branch_id uuid not null,
+  created_at timestamptz not null default now(),
+  primary key (tenant_id, identity_id, branch_id),
+  foreign key (tenant_id, identity_id) references platform.tenant_memberships(tenant_id, identity_id)
+);
+
+create table platform.invitations (
+  id uuid primary key default gen_random_uuid(),
+  tenant_id uuid not null references platform.tenants(id),
+  intended_email text not null check (intended_email = lower(intended_email)),
+  target_role text not null check (target_role in ('owner', 'admin', 'branch_manager', 'cashier', 'kitchen', 'inventory_manager')),
+  -- SHA-256 hex of the random token; the token itself is never stored.
+  token_hash text not null unique check (token_hash ~ '^[0-9a-f]{64}$'),
+  expires_at timestamptz not null,
+  redeemed_at timestamptz,
+  redeemed_by uuid references platform.identities(id),
+  revoked_at timestamptz,
+  invited_by uuid references platform.identities(id),
+  created_at timestamptz not null default now()
+);
+
+create index invitations_tenant_id_idx on platform.invitations(tenant_id);
+
+create table platform.platform_audit_logs (
+  id bigint generated always as identity primary key,
+  actor_id uuid references platform.identities(id),
+  tenant_id uuid references platform.tenants(id),
+  action text not null,
+  target text,
+  result text not null check (result in ('success', 'denied', 'failed')),
+  -- Redacted: no tokens, passwords or customer personal data.
+  metadata_redacted jsonb not null default '{}'::jsonb,
+  request_id text,
+  occurred_at timestamptz not null default now()
+);
+
+create index platform_audit_logs_tenant_idx on platform.platform_audit_logs(tenant_id, occurred_at desc);
+
+-- ---------------------------------------------------------------------------
+-- Access. RLS is on as a backstop: only platform_runtime has policies, so any
+-- other role that is ever granted these tables by mistake still sees nothing.
+-- Platform-admin and membership checks happen in the application (spec 10.2).
+-- ---------------------------------------------------------------------------
+
+do $$
+declare
+  t text;
+begin
+  foreach t in array array['identities', 'platform_memberships', 'deployments', 'tenants', 'tenant_domains',
+                           'tenant_memberships', 'membership_branch_grants', 'invitations', 'platform_audit_logs']
+  loop
+    execute format('alter table platform.%I enable row level security', t);
+    execute format('alter table platform.%I force row level security', t);
+    execute format('create policy %I on platform.%I for all to platform_runtime using (true) with check (true)',
+                   t || '_runtime', t);
+    execute format('grant select on platform.%I to platform_runtime', t);
+  end loop;
+end
+$$;
+
+-- Writes needed in M1: record identities on sign-in, append audit entries.
+-- Later milestones grant more in their own migrations.
+grant insert, update (email, updated_at) on platform.identities to platform_runtime;
+grant insert on platform.platform_audit_logs to platform_runtime;
+
+-- >>> 20261221000400_app_catalog.sql
+
+-- APP: local tenant record, branches and the first catalog tables (spec 9.2, 10.3, 10.4).
+-- Every row carries tenant_id; keys are (tenant_id, id); relationships include tenant_id.
+
+create table app.tenants (
+  -- Same UUID as platform.tenants.id, inserted at provisioning; never generated here.
+  id uuid primary key,
+  created_at timestamptz not null default now()
+);
+
+create table app.branches (
+  tenant_id uuid not null references app.tenants(id),
+  id uuid not null default gen_random_uuid(),
+  name text not null check (length(name) between 1 and 100),
+  slug text not null check (slug ~ '^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$'),
+  active boolean not null default true,
+  pickup_enabled boolean not null default true,
+  delivery_enabled boolean not null default false,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  primary key (tenant_id, id),
+  unique (tenant_id, slug)
+);
+
+create table app.categories (
+  tenant_id uuid not null references app.tenants(id),
+  id uuid not null default gen_random_uuid(),
+  name text not null check (length(name) between 1 and 100),
+  slug text not null check (slug ~ '^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$'),
+  published boolean not null default false,
+  sort_order integer not null default 0,
+  archived_at timestamptz,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  primary key (tenant_id, id),
+  unique (tenant_id, slug)
+);
+
+create table app.menu_items (
+  tenant_id uuid not null references app.tenants(id),
+  id uuid not null default gen_random_uuid(),
+  category_id uuid not null,
+  name text not null check (length(name) between 1 and 100),
+  slug text not null check (slug ~ '^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$'),
+  description text check (length(description) <= 500),
+  base_price_minor bigint not null check (base_price_minor between 0 and 100000000000),
+  published boolean not null default false,
+  available boolean not null default true,
+  sort_order integer not null default 0,
+  archived_at timestamptz,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  primary key (tenant_id, id),
+  unique (tenant_id, slug),
+  -- Composite FK: an item can only point at a category of its own tenant.
+  foreign key (tenant_id, category_id) references app.categories(tenant_id, id)
+);
+
+create index menu_items_category_idx on app.menu_items(tenant_id, category_id);
+
+-- ---------------------------------------------------------------------------
+-- RLS: rows are visible and writable only for the tenant in app.current_tenant_id().
+-- With no tenant context the function returns NULL and nothing matches.
+-- ---------------------------------------------------------------------------
+
+alter table app.tenants enable row level security;
+alter table app.tenants force row level security;
+create policy tenants_self on app.tenants
+  for select to app_runtime
+  using (id = app.current_tenant_id());
+grant select on app.tenants to app_runtime;
+
+do $$
+declare
+  t text;
+begin
+  foreach t in array array['branches', 'categories', 'menu_items'] loop
+    execute format('alter table app.%I enable row level security', t);
+    execute format('alter table app.%I force row level security', t);
+    execute format(
+      'create policy %I on app.%I for all to app_runtime
+         using (tenant_id = app.current_tenant_id())
+         with check (tenant_id = app.current_tenant_id())',
+      t || '_tenant_scope', t);
+    -- No DELETE: catalog rows are archived, not deleted (spec 9.3).
+    execute format('grant select, insert, update on app.%I to app_runtime', t);
+  end loop;
+end
+$$;

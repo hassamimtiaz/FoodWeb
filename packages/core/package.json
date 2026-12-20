@@ -1,0 +1,27 @@
+{
+  "name": "@repo/core",
+  "private": true,
+  "type": "module",
+  "description": "Business logic and data access, independent of Next.js so a NestJS API can reuse it (ADR-015).",
+  "exports": {
+    ".": "./src/index.ts",
+    "./db": "./src/db/index.ts",
+    "./tenancy": "./src/tenancy/index.ts",
+    "./money": "./src/money.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run --dir src",
+    "test:db": "vitest run --dir test"
+  },
+  "dependencies": {
+    "pg": "^8",
+    "zod": "^4"
+  },
+  "devDependencies": {
+    "@types/node": "^24",
+    "@types/pg": "^8",
+    "typescript": "^5",
+    "vitest": "^4"
+  }
+}

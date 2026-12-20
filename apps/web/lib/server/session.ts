@@ -1,0 +1,67 @@
+import "server-only";
+import { cache } from "react";
+import { forbidden, notFound, redirect } from "next/navigation";
+import { isAppError, listMemberships, requireTenantAccess, resolvePrincipal, type Principal } from "@repo/core";
+import { pools } from "./db";
+import { serverEnv } from "./env";
+import { authClient } from "./supabase";
+
+/**
+ * The signed-in person, from a verified token (spec 6.1): getClaims checks the signature;
+ * we also require the expected issuer, audience and an unexpired token.
+ */
+export const getPrincipal = cache(async (): Promise<Principal | null> => {
+  const env = serverEnv();
+  const supabase = await authClient();
+  const { data, error } = await supabase.auth.getClaims();
+  const claims = data?.claims;
+  if (error || !claims) return null;
+
+  const audiences = Array.isArray(claims.aud) ? claims.aud : [claims.aud];
+  const valid =
+    claims.iss === env.AUTH_EXPECTED_ISSUER &&
+    audiences.includes(env.AUTH_EXPECTED_AUDIENCE) &&
+    typeof claims.exp === "number" && claims.exp * 1000 > Date.now() &&
+    typeof claims.sub === "string";
+  if (!valid) return null;
+
+  try {
+    return await resolvePrincipal(pools().platform, {
+      issuer: claims.iss,
+      subject: claims.sub,
+      email: typeof claims.email === "string" ? claims.email : null,
+    });
+  } catch (e) {
+    if (isAppError(e) && e.code === "IDENTITY_DISABLED") return null;
+    throw e;
+  }
+});
+
+/** Use in every staff page and server action. Redirects to sign-in when signed out. */
+export async function requirePrincipal(next = "/"): Promise<Principal> {
+  const principal = await getPrincipal();
+  if (!principal) redirect(`/login?next=${encodeURIComponent(next)}`);
+  return principal;
+}
+
+export const myBusinesses = cache(async () => listMemberships(pools().platform, await requirePrincipal()));
+
+/** Tenant context for a staff request. The route's tenant id is only a requested selection. */
+export const requireTenant = cache(async (tenantId: string) => {
+  const principal = await requirePrincipal(`/t/${tenantId}`);
+  try {
+    return await requireTenantAccess(pools().platform, principal, tenantId);
+  } catch (e) {
+    return handleAppError(e);
+  }
+});
+
+/** Turns core errors into the matching HTTP response (spec 12.1). */
+export function handleAppError(e: unknown): never {
+  if (isAppError(e)) {
+    if (e.code === "NOT_FOUND") notFound();
+    if (e.code === "FORBIDDEN") forbidden();
+    if (e.code === "UNAUTHENTICATED") redirect("/login");
+  }
+  throw e;
+}

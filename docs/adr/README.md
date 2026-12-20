@@ -1,0 +1,12 @@
+# Architecture decision records
+
+ADR-001 to ADR-014 are in the specification, section 3
+(`docs/architecture/Restaurant-SaaS-Technical-Specification.md`). Records here add to or
+change those. When a record replaces part of the specification, it says so.
+
+| ADR | Title | Status |
+|---|---|---|
+| [015](015-nextjs-backend-for-mvp.md) | Next.js as the backend for the MVP; NestJS later | Accepted, temporarily replaces ADR-004 |
+| [016](016-single-migration-stream.md) | One migration stream for both planes while there is one project | Accepted |
+| [017](017-environments.md) | Environments: local Docker, hosted project is production | Accepted |
+| [018](018-one-web-app.md) | One Next.js app for storefront, restaurant admin and platform admin | Accepted |
