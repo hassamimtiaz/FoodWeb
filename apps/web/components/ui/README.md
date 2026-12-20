@@ -1,0 +1,64 @@
+# Design system
+
+One set of tokens and components for the product's portals (restaurant admin, platform
+admin). Change a token once and every screen follows, in both themes.
+
+## Layers
+
+| Layer | Where | Example | Who uses it |
+|---|---|---|---|
+| 1. Primitives | `app/globals.css`, first `:root` block | `--accent-700: #0f766e` | Only the semantic layer |
+| 2. Semantic tokens | `app/globals.css`, light `:root` and `[data-theme="dark"]` | `--accent`, `--ink-muted`, `--danger-soft` | Tailwind theme, rare inline styles |
+| 3. Utilities | `@theme inline` in `app/globals.css` | `bg-accent`, `text-ink-muted`, `border-line` | Components |
+| 4. Components | `components/ui/*` | `Button`, `Badge`, `Card` | Pages |
+
+- **Rebrand the portals:** change the `--accent-*` primitives.
+- **Change what a role looks like** (e.g. muted text, borders): change the semantic token,
+  in the light block and the dark block.
+- **Change a component everywhere:** edit it here; pages don't restyle components.
+
+## Tokens
+
+| Token | Use |
+|---|---|
+| `canvas` | Page background |
+| `surface` | Cards, sidebar, inputs |
+| `subtle` | Table headers, quiet fills, segmented controls |
+| `hover` | Hover overlay on rows and ghost buttons |
+| `line`, `line-strong` | Borders: default, and inputs/hovered cards |
+| `ink`, `ink-muted`, `ink-faint` | Text: primary, secondary, tertiary (placeholders, captions) |
+| `accent`, `accent-hover`, `accent-fg` | Primary actions; `accent-fg` is text on `accent` |
+| `accent-soft`, `accent-soft-fg` | Selected nav item, accent badges |
+| `success`, `warning`, `danger` (+ `-soft`) | Status text/icons on their soft backgrounds |
+| `panel`, `panel-fg`, `panel-muted`, `panel-line` | Dark showcase panel (sign-in) |
+| `--tone-1` … `--tone-6` (`-bg`, `-fg`) | Avatar tints |
+| `rounded-control`, `rounded-card` | Radius for controls and cards |
+| `shadow-card`, `shadow-pop` | Resting and raised elevation |
+
+All text/background pairs meet WCAG 2.2 AA (4.5:1) in both themes; the ratios are noted
+beside the tokens in `globals.css`. Check new pairs before adding them.
+
+## Rules
+
+1. **No raw colors.** Tailwind's default palette is switched off, and ESLint rejects
+   palette classes (`bg-red-500`, `text-white`) and hex colors in markup.
+2. **No `dark:` variants.** Semantic tokens already switch with the theme. If something
+   needs a different value in dark mode, it needs a token.
+3. **Pages compose components.** Add a variant to a component rather than restyling it in
+   a page. A new pattern used twice becomes a component.
+4. **Status never relies on color alone.** Badges carry a label, and `dot` for scanning.
+5. **Product name from config.** `ProductMark` takes `PRODUCT_NAME`; never write a brand
+   into code.
+
+## Themes
+
+Light, dark or system, chosen with `ThemeToggle` and stored in `localStorage` (`theme`).
+`ThemeScript` (root layout, `<head>`) sets `<html data-theme>` before first paint and
+follows OS changes in system mode.
+
+## Storefronts
+
+Restaurant storefronts (later milestones) use the same semantic token names, filled from
+the tenant's published branding (spec 7.4) on the storefront's root element, with contrast
+validated when branding is saved. Admin components then render in the restaurant's colors
+without changes.

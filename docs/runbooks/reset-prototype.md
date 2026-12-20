@@ -32,5 +32,5 @@ there were no users.
    pnpm db:push
    ```
 
-Step 2 was tested against the exact prototype migrations (tag `prototype-v0`): it removes
+Step 2 was tested against the exact prototype migrations (the old `20261211000000` and `20261218000000` files): it removes
 those objects and nothing else, and is safe to run twice.

@@ -5,6 +5,8 @@ const nextConfig: NextConfig = {
   transpilePackages: ["@repo/core"],
   // forbidden() for 403 responses (spec 12.1).
   experimental: { authInterrupts: true },
+  // Dev-only badge; bottom-left would cover the sidebar's theme switch.
+  devIndicators: { position: "bottom-right" },
   turbopack: {
     rules: {
       "*.css": {

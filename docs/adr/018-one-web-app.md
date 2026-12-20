@@ -16,6 +16,19 @@ it never grants access by itself (spec 5.4, invariant 9).
 
 Next.js Cache Components stays off: every page depends on the host or the session.
 
+Hosts are mapped to route groups by rewrites in `proxy.ts` (admin host → `/admin/...`,
+platform host → `/platform/...`, other hosts → `/site/{host}/...`); the internal paths
+are not reachable directly.
+
+## Rule: no `redirect()` in server actions
+
+`redirect()` inside a server action renders the destination in the same request, without
+running `proxy.ts`, so the rewrite never happens and the user lands on a 404. Server
+actions return `{ redirectTo }` and the client navigates with the router. ESLint
+(`no-restricted-syntax` in `apps/web/eslint.config.mjs`) rejects importing `redirect` or
+`permanentRedirect` in a `"use server"` file. `redirect()` in pages and layouts is fine:
+those run after the proxy.
+
 ## Revisit when
 
 The surfaces need different deploy cadences, scaling or security headers.

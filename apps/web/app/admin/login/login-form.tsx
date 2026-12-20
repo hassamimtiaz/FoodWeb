@@ -1,25 +1,51 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useEffect } from "react";
+import { useRouter } from "next/navigation";
+import { Alert, Button, Field, SpinnerIcon } from "@/components/ui";
 import { signIn, type LoginState } from "./actions";
 
 export function LoginForm({ next }: { next: string }) {
+  const router = useRouter();
   const [state, action, pending] = useActionState<LoginState, FormData>(signIn, {});
+
+  // Navigate on the client so the request passes through proxy.ts (see actions.ts).
+  useEffect(() => {
+    if (state.redirectTo) router.replace(state.redirectTo);
+  }, [state.redirectTo, router]);
+
+  const busy = pending || !!state.redirectTo;
   return (
-    <form action={action} className="space-y-4">
+    <form action={action} className="space-y-5">
       <input type="hidden" name="next" value={next} />
-      <label className="block space-y-1">
-        <span className="text-sm font-medium">Email</span>
-        <input name="email" type="email" autoComplete="email" required className="w-full rounded-md border px-3 py-2" />
-      </label>
-      <label className="block space-y-1">
-        <span className="text-sm font-medium">Password</span>
-        <input name="password" type="password" autoComplete="current-password" required className="w-full rounded-md border px-3 py-2" />
-      </label>
-      <button type="submit" disabled={pending} className="w-full rounded-md bg-neutral-900 px-3 py-2 text-white disabled:opacity-50">
-        {pending ? "Signing in…" : "Sign in"}
-      </button>
-      {state.error && <p role="alert" className="text-sm text-red-700">{state.error}</p>}
+      {state.error && (
+        <Alert tone="danger" role="alert">
+          {state.error}
+        </Alert>
+      )}
+      <Field
+        label="Email"
+        name="email"
+        type="email"
+        autoComplete="email"
+        placeholder="you@restaurant.com"
+        defaultValue={state.email}
+        key={state.email ?? ""}
+        required
+        aria-invalid={state.error ? true : undefined}
+      />
+      <Field
+        label="Password"
+        name="password"
+        type="password"
+        autoComplete="current-password"
+        required
+        aria-invalid={state.error ? true : undefined}
+      />
+      <Button type="submit" size="lg" block disabled={busy}>
+        {busy && <SpinnerIcon />}
+        {busy ? "Signing in…" : "Sign in"}
+      </Button>
     </form>
   );
 }

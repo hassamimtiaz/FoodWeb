@@ -1,26 +1,227 @@
 @import "tailwindcss";
 
+/*
+ * Design system: three layers. See components/ui/README.md.
+ *
+ *   1. Primitives   raw scales (--neutral-*, --accent-*, ...). Rebrand the product here.
+ *   2. Semantic     what a color is for (--canvas, --ink, --accent, --danger, ...),
+ *                   one value per theme. Components only use these.
+ *   3. Utilities    Tailwind classes generated from the semantic tokens
+ *                   (bg-surface, text-ink-muted, border-line, bg-accent, ...).
+ *
+ * Tailwind's default palette is switched off below, so `bg-red-500` does not exist:
+ * every color in the app goes through a semantic token, and both themes stay correct.
+ *
+ * Themes: light, dark, or system (the person's choice, stored in the browser). The theme
+ * script (components/ui/theme.tsx) sets <html data-theme="light|dark"> before first paint
+ * and follows OS changes in system mode. Contrast targets WCAG 2.2 AA in both themes.
+ *
+ * Scope: the product's own portals (restaurant admin, platform admin). A restaurant's
+ * storefront gets its colors from its published branding (spec 7.4) through the same
+ * semantic token names, set on the storefront's root element.
+ */
+
+/* ── 1. Primitives ───────────────────────────────────────────────────────────── */
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  /* Warm neutrals */
+  --neutral-0: #ffffff;
+  --neutral-25: #f7f7f5;
+  --neutral-50: #f1f1ee;
+  --neutral-100: #e4e4df;
+  --neutral-200: #d2d2cc;
+  --neutral-400: #8a847f;
+  --neutral-500: #78716c;
+  --neutral-600: #57534e;
+  --neutral-700: #3d3935;
+  --neutral-800: #2e2b28;
+  --neutral-850: #22201e;
+  --neutral-900: #181716;
+  --neutral-950: #0f0e0d;
+  --neutral-1000: #0a0909;
+  --neutral-text-light: #f5f5f4;
+  --neutral-muted-dark: #a8a29e;
+
+  /* Product accent: deep teal ("basil"). Change these to rebrand the portals. */
+  --accent-50: #f0fdfa;
+  --accent-100: #e6f4f1;
+  --accent-300: #5eead4;
+  --accent-400: #2dd4bf;
+  --accent-700: #0f766e;
+  --accent-800: #115e59;
+  --accent-900: #134e4a;
+  --accent-950: #042f2e;
+  --accent-night: #12302c;
+  --accent-ink: #13201e;
+  --accent-ink-dark: #0b1514;
+
+  /* Status */
+  --green-300: #4ade80;
+  --green-50: #ecfdf3;
+  --green-800: #166534;
+  --green-night: #0f2a1a;
+  --amber-300: #fbbf24;
+  --amber-50: #fff7e6;
+  --amber-800: #92400e;
+  --amber-night: #2d2008;
+  --red-300: #f87171;
+  --red-50: #fef2f2;
+  --red-700: #b91c1c;
+  --red-night: #2f1414;
 }
 
+/* ── 2. Semantic tokens: light ───────────────────────────────────────────────── */
+:root {
+  --canvas: var(--neutral-25);
+  --surface: var(--neutral-0);
+  --subtle: var(--neutral-50);
+  --line: var(--neutral-100);
+  --line-strong: var(--neutral-200);
+
+  --ink: #1c1917; /* 17.5:1 on surface */
+  --ink-muted: var(--neutral-600); /* 7.6:1 */
+  --ink-faint: var(--neutral-500); /* 4.8:1 */
+
+  --accent: var(--accent-700); /* white on it 5.5:1; as text on surface 5.5:1 */
+  --accent-hover: var(--accent-800);
+  --accent-fg: var(--neutral-0);
+  --accent-soft: var(--accent-100);
+  --accent-soft-fg: var(--accent-900); /* 7.2:1 */
+
+  --success: var(--green-800);
+  --success-soft: var(--green-50);
+  --warning: var(--amber-800);
+  --warning-soft: var(--amber-50);
+  --danger: var(--red-700);
+  --danger-soft: var(--red-50);
+  --danger-fg: var(--neutral-0);
+
+  /* Dark showcase panel (sign-in) */
+  --panel: var(--accent-ink);
+  --panel-fg: var(--neutral-text-light);
+  --panel-muted: #a8b8b4;
+  --panel-line: #24403b;
+  --glow: color-mix(in oklab, var(--accent-400) 35%, transparent);
+
+  --overlay-hover: color-mix(in oklab, var(--ink) 4%, transparent);
+  --shadow-card: 0 1px 2px rgb(28 25 23 / 0.04), 0 1px 3px rgb(28 25 23 / 0.06);
+  --shadow-pop: 0 12px 32px -8px rgb(28 25 23 / 0.18);
+
+  /* Avatar tones (initials on a tint): all above 7:1 */
+  --tone-1-bg: #fdf0c4; --tone-1-fg: #713f12;
+  --tone-2-bg: #e0f2fe; --tone-2-fg: #0c4a6e;
+  --tone-3-bg: #ffe4e6; --tone-3-fg: #881337;
+  --tone-4-bg: #ede9fe; --tone-4-fg: #4c1d95;
+  --tone-5-bg: #dcfce7; --tone-5-fg: #14532d;
+  --tone-6-bg: #ffedd5; --tone-6-fg: #7c2d12;
+
+  color-scheme: light;
+}
+
+/* ── 2b. Semantic tokens: dark ───────────────────────────────────────────────── */
+/* The theme script sets data-theme before first paint; "system" resolves to light or dark. */
+:root[data-theme="dark"] {
+  --canvas: var(--neutral-950);
+  --surface: var(--neutral-900);
+  --subtle: var(--neutral-850);
+  --line: var(--neutral-800);
+  --line-strong: var(--neutral-700);
+
+  --ink: var(--neutral-text-light); /* 16:1 on surface */
+  --ink-muted: var(--neutral-muted-dark); /* 7.5:1 */
+  --ink-faint: var(--neutral-400); /* 4.7:1 */
+
+  --accent: var(--accent-400); /* dark text on it 9:1; as text on surface 9:1 */
+  --accent-hover: var(--accent-300);
+  --accent-fg: var(--accent-950);
+  --accent-soft: var(--accent-night);
+  --accent-soft-fg: var(--accent-300);
+
+  --success: var(--green-300);
+  --success-soft: var(--green-night);
+  --warning: var(--amber-300);
+  --warning-soft: var(--amber-night);
+  --danger: var(--red-300);
+  --danger-soft: var(--red-night);
+  --danger-fg: var(--neutral-1000);
+
+  --panel: var(--accent-ink-dark);
+  --panel-fg: var(--neutral-text-light);
+  --panel-muted: #94a8a3;
+  --panel-line: #1d3531;
+  --glow: color-mix(in oklab, var(--accent-400) 22%, transparent);
+
+  --overlay-hover: color-mix(in oklab, var(--ink) 6%, transparent);
+  --shadow-card: 0 0 0 1px rgb(0 0 0 / 0.2);
+  --shadow-pop: 0 12px 32px -8px rgb(0 0 0 / 0.6);
+
+  --tone-1-bg: #3b2f0c; --tone-1-fg: #fde68a;
+  --tone-2-bg: #0c2f44; --tone-2-fg: #bae6fd;
+  --tone-3-bg: #3f1220; --tone-3-fg: #fecdd3;
+  --tone-4-bg: #2a1f4d; --tone-4-fg: #ddd6fe;
+  --tone-5-bg: #0f3320; --tone-5-fg: #bbf7d0;
+  --tone-6-bg: #3d1d0c; --tone-6-fg: #fed7aa;
+
+  color-scheme: dark;
+}
+
+/* ── 3. Tailwind utilities from semantic tokens ──────────────────────────────── */
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  /* Only design-system colors exist. */
+  --color-*: initial;
+  --color-transparent: transparent;
+  --color-current: currentColor;
+
+  --color-canvas: var(--canvas);
+  --color-surface: var(--surface);
+  --color-subtle: var(--subtle);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-ink: var(--ink);
+  --color-ink-muted: var(--ink-muted);
+  --color-ink-faint: var(--ink-faint);
+  --color-accent: var(--accent);
+  --color-accent-hover: var(--accent-hover);
+  --color-accent-fg: var(--accent-fg);
+  --color-accent-soft: var(--accent-soft);
+  --color-accent-soft-fg: var(--accent-soft-fg);
+  --color-success: var(--success);
+  --color-success-soft: var(--success-soft);
+  --color-warning: var(--warning);
+  --color-warning-soft: var(--warning-soft);
+  --color-danger: var(--danger);
+  --color-danger-soft: var(--danger-soft);
+  --color-danger-fg: var(--danger-fg);
+  --color-panel: var(--panel);
+  --color-panel-fg: var(--panel-fg);
+  --color-panel-muted: var(--panel-muted);
+  --color-panel-line: var(--panel-line);
+  --color-hover: var(--overlay-hover);
+
+  --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, monospace;
+
+  --radius-control: 0.5rem;
+  --radius-card: 0.875rem;
+
+  --shadow-card: var(--shadow-card);
+  --shadow-pop: var(--shadow-pop);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+@layer base {
+  body {
+    background: var(--canvas);
+    color: var(--ink);
+    font-family: var(--font-sans);
+    font-feature-settings: "cv11", "ss01";
   }
-}
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  /* One visible focus style for every control; components may refine it. */
+  :where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+
+  ::selection {
+    background: color-mix(in oklab, var(--accent) 25%, transparent);
+  }
 }

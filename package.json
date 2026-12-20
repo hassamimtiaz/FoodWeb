@@ -2,7 +2,9 @@
   "name": "restaurant-platform",
   "private": true,
   "packageManager": "pnpm@10.27.0",
-  "engines": { "node": ">=24 <25" },
+  "engines": {
+    "node": ">=24 <25"
+  },
   "scripts": {
     "dev": "turbo run dev",
     "build": "turbo run build",
@@ -17,7 +19,8 @@
     "db:schema": "node scripts/build-schema.mjs",
     "db:status": "supabase migration list --remote",
     "db:check": "supabase db push --remote --dry-run",
-    "db:push": "supabase db push --remote"
+    "db:push": "supabase db push --remote",
+    "test:e2e": "pnpm --filter @repo/web test:e2e"
   },
   "devDependencies": {
     "supabase": "3.6.0",

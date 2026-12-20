@@ -1,8 +1,10 @@
+import { SearchOffIcon } from "@/components/ui";
+import { StatusPage } from "./status-page";
+
 export default function NotFound() {
   return (
-    <main className="mx-auto max-w-xl px-4 py-24 text-center">
-      <h1 className="text-2xl font-semibold">Not found</h1>
-      <p className="mt-2 text-neutral-600">There&apos;s nothing at this address.</p>
-    </main>
+    <StatusPage code="404" icon={SearchOffIcon} title="Page not found">
+      There&apos;s nothing at this address. Check the link, or go back to where you came from.
+    </StatusPage>
   );
 }

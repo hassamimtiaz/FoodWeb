@@ -6,21 +6,24 @@ The product name will change: never hardcode a brand in code; brands come from t
 ## Source of truth
 
 1. `docs/architecture/Restaurant-SaaS-Technical-Specification.md` (the spec)
-2. `docs/adr/`: decisions that add to or change the spec. ADR-015 to ADR-018 matter most today:
+2. `docs/adr/`: decisions that add to or change the spec. ADR-015 to ADR-019 matter most today:
    - **ADR-015:** no NestJS yet. Next.js server code is the backend, but all business logic
      and SQL live in `packages/core` (no Next.js imports there), so NestJS can wrap it later.
    - **ADR-016:** one migration folder; each migration touches one plane, named
      `<timestamp>_platform_<name>.sql` or `<timestamp>_app_<name>.sql`.
    - **ADR-017:** local Supabase in Docker for development and tests; the hosted project is production.
    - **ADR-018:** one Next.js app (`apps/web`) for storefront, restaurant admin and platform admin.
+   - **ADR-019:** UI uses the design system in `apps/web/components/ui` (read its README):
+     semantic color tokens only, no raw colors, light and dark themes.
 
 Never change the data model or a security rule silently. If the spec doesn't fit, write an ADR.
 
 ## Current milestone
 
-M0 (scaffold) is done. M1 (tenancy and authentication, spec section 21) is in progress:
-the database part (registry, first catalog tables, fixtures, isolation tests) is done; core
-services and web sign-in come next. Build one milestone at a time; isolation tests come
+M0 (scaffold) is done. M1 (tenancy and authentication, spec section 21) is built locally:
+registry and catalog tables, fixtures, isolation tests, core identity/access services, and
+admin sign-in with browser tests (`pnpm test:e2e`). Not yet in production. M2 (onboarding
+and platform admin) comes next. Build one milestone at a time; isolation tests come
 before more tenant features.
 
 ## Layout
@@ -74,5 +77,5 @@ Test fixtures use a second fictional tenant ("Test Pizza") with fake data only.
 
 ## Git
 
-Work on a branch, one logical change per commit. Tag `prototype-v0` holds the first
-prototype, for reference only.
+Work on a branch, one logical change per commit. The project owner makes every commit;
+Claude never commits, tags or pushes.

@@ -10,3 +10,4 @@ change those. When a record replaces part of the specification, it says so.
 | [016](016-single-migration-stream.md) | One migration stream for both planes while there is one project | Accepted |
 | [017](017-environments.md) | Environments: local Docker, hosted project is production | Accepted |
 | [018](018-one-web-app.md) | One Next.js app for storefront, restaurant admin and platform admin | Accepted |
+| [019](019-design-system-and-themes.md) | One token-based design system, light and dark themes | Accepted |

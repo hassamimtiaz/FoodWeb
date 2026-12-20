@@ -15,6 +15,8 @@ const schema = z.object({
   CONTROL_DATABASE_URL: z.string().startsWith("postgres"),
   APP_DATABASE_URL: z.string().startsWith("postgres"),
   APP_DEPLOYMENT_ID: z.guid(),
+  // The product's own name in the admin UI. Never hardcode it: the name will change.
+  PRODUCT_NAME: z.string().trim().min(1).max(40).default("Restaurant admin"),
 });
 
 let cached: z.infer<typeof schema> | undefined;

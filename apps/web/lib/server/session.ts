@@ -46,9 +46,12 @@ export async function requirePrincipal(next = "/"): Promise<Principal> {
 
 export const myBusinesses = cache(async () => listMemberships(pools().platform, await requirePrincipal()));
 
-/** Tenant context for a staff request. The route's tenant id is only a requested selection. */
-export const requireTenant = cache(async (tenantId: string) => {
-  const principal = await requirePrincipal(`/t/${tenantId}`);
+/**
+ * Tenant context for a staff request. The route's tenant id is only a requested selection.
+ * `path` is the page being opened, so signing in returns the person to it.
+ */
+export const requireTenant = cache(async (tenantId: string, path: string = `/t/${tenantId}`) => {
+  const principal = await requirePrincipal(path);
   try {
     return await requireTenantAccess(pools().platform, principal, tenantId);
   } catch (e) {

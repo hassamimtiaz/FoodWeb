@@ -1,0 +1,76 @@
+import type { SVGProps } from "react";
+import { cn } from "./cn";
+
+/** Stroke icons on a 24px grid. They inherit text color; size with `size-*`. */
+type IconProps = SVGProps<SVGSVGElement>;
+
+function Icon({ className, children, ...props }: IconProps) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={1.75}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      focusable="false"
+      className={cn("size-4 shrink-0", className)}
+      {...props}
+    >
+      {children}
+    </svg>
+  );
+}
+
+export const DashboardIcon = (p: IconProps) => (
+  <Icon {...p}><rect x="3" y="3" width="7" height="9" rx="1.5" /><rect x="14" y="3" width="7" height="5" rx="1.5" /><rect x="14" y="12" width="7" height="9" rx="1.5" /><rect x="3" y="16" width="7" height="5" rx="1.5" /></Icon>
+);
+export const OrdersIcon = (p: IconProps) => (
+  <Icon {...p}><path d="M5 3h14v18l-3-2-2 2-2-2-2 2-2-2-3 2z" /><path d="M9 8h6M9 12h6M9 16h3" /></Icon>
+);
+export const MenuBookIcon = (p: IconProps) => (
+  <Icon {...p}><path d="M7 3v8M5 3v4.5a2 2 0 0 0 4 0V3M7 11v10" /><path d="M18 21V3c-2.2 1.4-3.5 4-3.5 7.5 0 2.2 1.2 3.5 3.5 3.5" /></Icon>
+);
+export const StoreIcon = (p: IconProps) => (
+  <Icon {...p}><path d="M3.5 9 5.5 4h13l2 5" /><path d="M3.5 9h17" /><path d="M5 9v11h14V9" /><path d="M10 20v-5h4v5" /></Icon>
+);
+export const UsersIcon = (p: IconProps) => (
+  <Icon {...p}><circle cx="9" cy="8" r="3.5" /><path d="M2.5 20a6.5 6.5 0 0 1 13 0" /><path d="M16 4.6a3.5 3.5 0 0 1 0 6.8M18 14.2a6.5 6.5 0 0 1 3.5 5.8" /></Icon>
+);
+export const SettingsIcon = (p: IconProps) => (
+  <Icon {...p}><path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1" /><circle cx="15" cy="6" r="2" /><circle cx="9" cy="12" r="2" /><circle cx="17" cy="18" r="2" /></Icon>
+);
+export const ChevronRightIcon = (p: IconProps) => (
+  <Icon {...p}><path d="m9 6 6 6-6 6" /></Icon>
+);
+export const ChevronsUpDownIcon = (p: IconProps) => (
+  <Icon {...p}><path d="m8 9 4-4 4 4M8 15l4 4 4-4" /></Icon>
+);
+export const SignOutIcon = (p: IconProps) => (
+  <Icon {...p}><path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3" /><path d="m10 8-4 4 4 4M6 12h10" /></Icon>
+);
+export const AlertIcon = (p: IconProps) => (
+  <Icon {...p}><circle cx="12" cy="12" r="9" /><path d="M12 7.5v5.5M12 16.5h.01" /></Icon>
+);
+export const CheckIcon = (p: IconProps) => (
+  <Icon {...p}><path d="m5 12.5 4.5 4.5L19 7.5" /></Icon>
+);
+export const SunIcon = (p: IconProps) => (
+  <Icon {...p}><circle cx="12" cy="12" r="4" /><path d="M12 2.5v2M12 19.5v2M4.6 4.6 6 6M18 18l1.4 1.4M2.5 12h2M19.5 12h2M4.6 19.4 6 18M18 6l1.4-1.4" /></Icon>
+);
+export const MoonIcon = (p: IconProps) => (
+  <Icon {...p}><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z" /></Icon>
+);
+export const MonitorIcon = (p: IconProps) => (
+  <Icon {...p}><rect x="3" y="4" width="18" height="12" rx="2" /><path d="M8 20h8M12 16v4" /></Icon>
+);
+export const LockIcon = (p: IconProps) => (
+  <Icon {...p}><rect x="4.5" y="10.5" width="15" height="10" rx="2" /><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5" /></Icon>
+);
+export const SearchOffIcon = (p: IconProps) => (
+  <Icon {...p}><circle cx="11" cy="11" r="6.5" /><path d="m16 16 4.5 4.5M8.5 11h5" /></Icon>
+);
+export const SpinnerIcon = ({ className, ...p }: IconProps) => (
+  <Icon className={cn("animate-spin", className)} {...p}><path d="M21 12a9 9 0 1 1-6.2-8.6" /></Icon>
+);
