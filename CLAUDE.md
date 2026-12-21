@@ -22,8 +22,10 @@ Never change the data model or a security rule silently. If the spec doesn't fit
 
 M0 (scaffold) is done. M1 (tenancy and authentication, spec section 21) is built locally:
 registry and catalog tables, fixtures, isolation tests, core identity/access services, and
-admin sign-in with browser tests (`pnpm test:e2e`). Not yet in production. M2 (onboarding
-and platform admin) comes next. Build one milestone at a time; isolation tests come
+admin sign-in with browser tests. Not yet in production. M2 (onboarding and platform admin)
+is in progress, one slice at a time: slice 1 (platform console sign-in, owner-only access,
+read-only business list) is done; next are seed-data cleanup and creating a business.
+Build one milestone at a time; isolation tests come
 before more tenant features.
 
 ## Layout
@@ -44,6 +46,8 @@ before more tenant features.
 - `pnpm db:reset:local`: rebuild the local DB from migrations, add local runtime logins and
   the two-tenant fixtures (`scripts/sql/local-fixtures.sql`, every password `password123`)
 - `pnpm test:db`: database safety tests (local stack must be running)
+- `pnpm test:e2e`: browser tests (Chrome). If `pnpm dev` is already running, add `E2E_PORT=3000`;
+  Next.js allows one dev server per app folder
 - `pnpm db:schema`: regenerate `supabase/full_schema.sql` after adding a migration
 - `pnpm db:status`, `pnpm db:check`: read-only views of production migrations
 - `pnpm db:push`: apply migrations to production. **Project owner only, never Claude.**

@@ -3,19 +3,30 @@
 import { useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Button, SignOutIcon, SpinnerIcon, cn } from "@/components/ui";
-import { signOut } from "./login/actions";
+import type { ButtonVariant } from "@/components/ui/button";
+import { signOut } from "@/lib/auth/actions";
 
 /**
  * `compact` shows only the icon; `collapse` does so on small screens only. The accessible
  * name stays "Sign out" either way.
  */
-export function SignOutButton({ compact, collapse, className }: { compact?: boolean; collapse?: boolean; className?: string }) {
+export function SignOutButton({
+  compact,
+  collapse,
+  variant = "ghost",
+  className,
+}: {
+  compact?: boolean;
+  collapse?: boolean;
+  variant?: ButtonVariant;
+  className?: string;
+}) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
 
   return (
     <Button
-      variant="ghost"
+      variant={variant}
       size="sm"
       disabled={pending}
       aria-label={compact ? "Sign out" : undefined}

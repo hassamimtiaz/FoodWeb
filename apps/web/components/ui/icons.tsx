@@ -71,6 +71,21 @@ export const LockIcon = (p: IconProps) => (
 export const SearchOffIcon = (p: IconProps) => (
   <Icon {...p}><circle cx="11" cy="11" r="6.5" /><path d="m16 16 4.5 4.5M8.5 11h5" /></Icon>
 );
+export const InboxIcon = (p: IconProps) => (
+  <Icon {...p}><path d="M3.5 13.5 6 5h12l2.5 8.5V19a1.5 1.5 0 0 1-1.5 1.5H5A1.5 1.5 0 0 1 3.5 19z" /><path d="M3.5 13.5H8.5l1.5 2.5h4l1.5-2.5h5" /></Icon>
+);
+export const AuditIcon = (p: IconProps) => (
+  <Icon {...p}><path d="M6 3.5h9l3.5 3.5v13.5H6z" /><path d="M14.5 3.5V7.5h4M9 12h6M9 15.5h6M9 8.5h2.5" /></Icon>
+);
+export const PlansIcon = (p: IconProps) => (
+  <Icon {...p}><path d="m12 3.5 8.5 4.5-8.5 4.5L3.5 8z" /><path d="m3.5 12 8.5 4.5 8.5-4.5M3.5 16l8.5 4.5 8.5-4.5" /></Icon>
+);
+export const ServerIcon = (p: IconProps) => (
+  <Icon {...p}><rect x="3.5" y="4" width="17" height="7" rx="1.5" /><rect x="3.5" y="13" width="17" height="7" rx="1.5" /><path d="M7.5 7.5h.01M7.5 16.5h.01" /></Icon>
+);
+export const ShieldIcon = (p: IconProps) => (
+  <Icon {...p}><path d="M12 3 4.5 6v5.5c0 4.6 3.2 8.3 7.5 9.5 4.3-1.2 7.5-4.9 7.5-9.5V6z" /><path d="m9 12 2 2 4-4" /></Icon>
+);
 export const SpinnerIcon = ({ className, ...p }: IconProps) => (
   <Icon className={cn("animate-spin", className)} {...p}><path d="M21 12a9 9 0 1 1-6.2-8.6" /></Icon>
 );

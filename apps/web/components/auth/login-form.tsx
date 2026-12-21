@@ -3,7 +3,7 @@
 import { useActionState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { Alert, Button, Field, SpinnerIcon } from "@/components/ui";
-import { signIn, type LoginState } from "./actions";
+import { signIn, type LoginState } from "@/lib/auth/actions";
 
 export function LoginForm({ next }: { next: string }) {
   const router = useRouter();

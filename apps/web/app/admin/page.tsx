@@ -6,7 +6,7 @@ import {
 import { serverEnv } from "@/lib/server/env";
 import { myBusinesses, requirePrincipal } from "@/lib/server/session";
 import { roleLabel, tenantStatusBadge } from "./_components/labels";
-import { SignOutButton } from "./sign-out-button";
+import { SignOutButton } from "@/components/auth/sign-out-button";
 
 export const metadata: Metadata = { title: "Your businesses", robots: { index: false } };
 

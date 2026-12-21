@@ -1,6 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 
-const ADMIN = "http://admin.localhost:3100";
+import { ADMIN, PLATFORM, storefront } from "./hosts";
+
 const A = "00000000-0000-4000-a000-00000000000a"; // Food Web
 const B = "00000000-0000-4000-a000-00000000000b"; // Test Pizza
 
@@ -115,6 +116,6 @@ test("the session cookie is host-only and sign-out ends it", async ({ page, cont
 
 test("internal routes and unknown hosts are not reachable", async ({ request }) => {
   expect((await request.get(`${ADMIN}/admin/login`)).status()).toBe(404);
-  expect((await request.get("http://foodweb.localhost:3100/")).status()).toBe(404);
-  expect((await request.get("http://platform.localhost:3100/")).status()).toBe(404);
+  expect((await request.get(`${storefront("foodweb")}/`)).status()).toBe(404);
+  expect((await request.get(`${PLATFORM}/platform/tenants`)).status()).toBe(404);
 });

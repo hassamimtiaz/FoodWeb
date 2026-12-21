@@ -44,6 +44,16 @@ export async function requirePrincipal(next = "/"): Promise<Principal> {
   return principal;
 }
 
+/**
+ * Platform console pages (spec 13.1). Signed-out visitors go to sign-in; anyone signed in
+ * without platform owner access gets 403. Core platform services check again.
+ */
+export async function requirePlatformOwner(path = "/"): Promise<Principal> {
+  const principal = await requirePrincipal(path);
+  if (!principal.isPlatformOwner) forbidden();
+  return principal;
+}
+
 export const myBusinesses = cache(async () => listMemberships(pools().platform, await requirePrincipal()));
 
 /**
