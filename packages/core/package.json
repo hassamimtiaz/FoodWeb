@@ -12,7 +12,7 @@
   "scripts": {
     "typecheck": "tsc --noEmit",
     "test": "vitest run --dir src",
-    "test:db": "vitest run --dir test"
+    "test:db": "vitest run --config vitest.db.config.ts"
   },
   "dependencies": {
     "pg": "^8",

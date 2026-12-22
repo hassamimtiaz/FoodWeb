@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import pg from "pg";
 import { afterAll, describe, expect, it } from "vitest";
 import {
-  createDeploymentRouter, listMemberships, listMenuItems, requirePermission, requireTenantAccess, resolvePrincipal,
+  getBusinessSettings, createDeploymentRouter, listMemberships, listMenuItems, requirePermission, requireTenantAccess, resolvePrincipal,
   type Principal,
 } from "../src";
 
@@ -25,7 +25,7 @@ describe("resolvePrincipal", () => {
   it("finds the recorded identity and platform role", async () => {
     const p = await user(1, "platform@example.test");
     expect(p).toMatchObject({ identityId: "00000000-0000-4000-d000-000000000001", isPlatformOwner: true });
-    expect((await user(2, "owner.foodweb@example.test")).isPlatformOwner).toBe(false);
+    expect((await user(2, "owner.grill@example.test")).isPlatformOwner).toBe(false);
   });
 
   it("records a new identity once, even when sign-ins race", async () => {
@@ -57,13 +57,13 @@ describe("resolvePrincipal", () => {
 describe("memberships and tenant access", () => {
   it("a multi-business user lists and opens both businesses", async () => {
     const multi = await user(4, "multi@example.test");
-    expect((await listMemberships(platform, multi)).map((m) => m.slug)).toEqual(["foodweb", "testpizza"]);
+    expect((await listMemberships(platform, multi)).map((m) => m.slug)).toEqual(["testgrill", "testpizza"]);
     await expect(requireTenantAccess(platform, multi, A)).resolves.toMatchObject({ role: "admin", allowedBranchIds: "all" });
     await expect(requireTenantAccess(platform, multi, B)).resolves.toMatchObject({ role: "admin" });
   });
 
   it("an owner of A gets NOT_FOUND for B", async () => {
-    const ownerA = await user(2, "owner.foodweb@example.test");
+    const ownerA = await user(2, "owner.grill@example.test");
     await expect(requireTenantAccess(platform, ownerA, B)).rejects.toMatchObject({ code: "NOT_FOUND" });
   });
 
@@ -80,13 +80,13 @@ describe("memberships and tenant access", () => {
   });
 
   it("a branch manager is limited to their granted branch", async () => {
-    const manager = await user(5, "manager.gulberg@example.test");
+    const manager = await user(5, "manager.grill@example.test");
     const ctx = await requireTenantAccess(platform, manager, A);
     expect(ctx.allowedBranchIds).toEqual(["00000000-0000-4000-e000-0000000000a2"]);
   });
 
   it("unknown or malformed business ids are NOT_FOUND", async () => {
-    const ownerA = await user(2, "owner.foodweb@example.test");
+    const ownerA = await user(2, "owner.grill@example.test");
     for (const id of [randomUUID(), "not-a-uuid", "' or 1=1 --"]) {
       await expect(requireTenantAccess(platform, ownerA, id)).rejects.toMatchObject({ code: "NOT_FOUND" });
     }
@@ -103,7 +103,7 @@ describe("memberships and tenant access", () => {
   });
 
   it("permissions follow the role", async () => {
-    const kitchen = await requireTenantAccess(platform, await user(7, "kitchen.foodweb@example.test"), A);
+    const kitchen = await requireTenantAccess(platform, await user(7, "kitchen.grill@example.test"), A);
     expect(() => requirePermission(kitchen, "menu.read")).not.toThrow();
     expect(() => requirePermission(kitchen, "menu.manage")).toThrow(expect.objectContaining({ code: "FORBIDDEN" }));
   });
@@ -111,14 +111,23 @@ describe("memberships and tenant access", () => {
 
 describe("listMenuItems", () => {
   it("returns only the business's own items", async () => {
-    const ctxA = await requireTenantAccess(platform, await user(2, "owner.foodweb@example.test"), A);
+    const ctxA = await requireTenantAccess(platform, await user(2, "owner.grill@example.test"), A);
     const ctxB = await requireTenantAccess(platform, await user(3, "owner.pizza@example.test"), B);
-    expect((await listMenuItems(router, ctxA)).map((i) => i.name)).toEqual(["Anda Shami Burger", "Shawarma", "Shawarma Platter"]);
+    expect((await listMenuItems(router, ctxA)).map((i) => i.name)).toEqual(["Grill Burger", "Chicken Wrap", "Wrap Platter"]);
     expect((await listMenuItems(router, ctxB)).map((i) => i.name)).toEqual(["Margherita"]);
   });
 
   it("refuses a business on an unknown deployment instead of guessing", async () => {
-    const ctxA = await requireTenantAccess(platform, await user(2, "owner.foodweb@example.test"), A);
+    const ctxA = await requireTenantAccess(platform, await user(2, "owner.grill@example.test"), A);
     await expect(listMenuItems(router, { ...ctxA, deploymentId: randomUUID() })).rejects.toMatchObject({ code: "DEPLOYMENT_UNAVAILABLE" });
+  });
+});
+
+describe("getBusinessSettings", () => {
+  it("returns each business's own currency and time zone", async () => {
+    const ctxA = await requireTenantAccess(platform, await user(2, "owner.grill@example.test"), A);
+    const ctxB = await requireTenantAccess(platform, await user(3, "owner.pizza@example.test"), B);
+    expect(await getBusinessSettings(router, ctxA)).toMatchObject({ currency: "PKR", timezone: "Asia/Karachi" });
+    expect(await getBusinessSettings(router, ctxB)).toMatchObject({ currency: "USD", timezone: "America/New_York" });
   });
 });

@@ -6,7 +6,7 @@ export { Button, buttonStyles } from "./button";
 export { Card, CardHeader, cardStyles } from "./card";
 export { cn } from "./cn";
 export { EmptyState } from "./empty-state";
-export { Field, inputStyles } from "./field";
+export { Field, SelectField, inputStyles, selectStyles } from "./field";
 export * from "./icons";
 export { PageHeader } from "./page-header";
 export { ProductMark } from "./product-mark";

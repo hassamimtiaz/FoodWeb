@@ -86,6 +86,21 @@ export const ServerIcon = (p: IconProps) => (
 export const ShieldIcon = (p: IconProps) => (
   <Icon {...p}><path d="M12 3 4.5 6v5.5c0 4.6 3.2 8.3 7.5 9.5 4.3-1.2 7.5-4.9 7.5-9.5V6z" /><path d="m9 12 2 2 4-4" /></Icon>
 );
+export const PlusIcon = (p: IconProps) => (
+  <Icon {...p}><path d="M12 5v14M5 12h14" /></Icon>
+);
+export const ArrowLeftIcon = (p: IconProps) => (
+  <Icon {...p}><path d="M19 12H5M11 6l-6 6 6 6" /></Icon>
+);
+export const CircleIcon = (p: IconProps) => (
+  <Icon {...p}><circle cx="12" cy="12" r="8" /></Icon>
+);
+export const RetryIcon = (p: IconProps) => (
+  <Icon {...p}><path d="M20 11a8 8 0 1 0-2.3 5.7" /><path d="M20 4v7h-7" /></Icon>
+);
+export const MailIcon = (p: IconProps) => (
+  <Icon {...p}><rect x="3" y="5" width="18" height="14" rx="2" /><path d="m3.5 6.5 8.5 6.5 8.5-6.5" /></Icon>
+);
 export const SpinnerIcon = ({ className, ...p }: IconProps) => (
   <Icon className={cn("animate-spin", className)} {...p}><path d="M21 12a9 9 0 1 1-6.2-8.6" /></Icon>
 );

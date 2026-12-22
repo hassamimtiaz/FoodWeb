@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { listMenuItems, type AdminMenuItem } from "@repo/core";
+import { getBusinessSettings, listMenuItems, type AdminMenuItem } from "@repo/core";
 import { formatMoney } from "@repo/core/money";
 import { Badge, Card, CardHeader, EmptyState, MenuBookIcon, PageHeader, StatCard, type Tone } from "@/components/ui";
 import { pools } from "@/lib/server/db";
@@ -7,9 +7,6 @@ import { handleAppError, requireTenant } from "@/lib/server/session";
 import { AdminShell } from "../../../_components/admin-shell";
 
 export const metadata: Metadata = { title: "Menu", robots: { index: false } };
-
-// TODO(M3): currency comes from app.business_settings; PKR until that table exists.
-const CURRENCY = "PKR";
 
 function itemStatus(item: AdminMenuItem): { label: string; tone: Tone } {
   if (!item.published) return { label: "Draft", tone: "neutral" };
@@ -30,7 +27,10 @@ function byCategory(items: AdminMenuItem[]) {
 export default async function MenuPage({ params }: PageProps<"/admin/t/[tenantId]/menu">) {
   const { tenantId } = await params;
   const ctx = await requireTenant(tenantId, `/t/${tenantId}/menu`);
-  const items = await listMenuItems(pools().router, ctx).catch(handleAppError);
+  const [items, settings] = await Promise.all([
+    listMenuItems(pools().router, ctx),
+    getBusinessSettings(pools().router, ctx),
+  ]).catch(handleAppError);
 
   const live = items.filter((i) => i.published && i.available).length;
   const unavailable = items.filter((i) => i.published && !i.available).length;
@@ -78,7 +78,7 @@ export default async function MenuPage({ params }: PageProps<"/admin/t/[tenantId
                           <tr key={item.id} className="transition-colors hover:bg-hover">
                             <td className="px-5 py-3.5 font-medium text-ink">{item.name}</td>
                             <td className="px-5 py-3.5 text-right tabular-nums text-ink">
-                              {formatMoney(item.basePriceMinor, CURRENCY)}
+                              {formatMoney(item.basePriceMinor, settings.currency)}
                             </td>
                             <td className="px-5 py-3.5">
                               <Badge tone={status.tone} dot>{status.label}</Badge>

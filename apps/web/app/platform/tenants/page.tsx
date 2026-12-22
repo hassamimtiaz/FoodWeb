@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { listTenantsForPlatform, type TenantStatus } from "@repo/core";
-import { Avatar, Badge, Card, EmptyState, PageHeader, StatCard, StoreIcon } from "@/components/ui";
+import { Avatar, Badge, Card, EmptyState, PageHeader, PlusIcon, StatCard, StoreIcon, buttonStyles } from "@/components/ui";
 import { pools } from "@/lib/server/db";
 import { handleAppError, requirePlatformOwner } from "@/lib/server/session";
 import { PlatformShell } from "../_components/platform-shell";
@@ -18,15 +19,24 @@ export default async function TenantsPage() {
   const principal = await requirePlatformOwner("/tenants");
   const tenants = await listTenantsForPlatform(pools().platform, principal).catch(handleAppError);
   const count = (statuses: TenantStatus[]) => tenants.filter((t) => statuses.includes(t.status)).length;
+  const newBusiness = (
+    <Link href="/tenants/new" className={buttonStyles()}>
+      <PlusIcon /> New business
+    </Link>
+  );
 
   return (
     <PlatformShell principal={principal} active="tenants">
-      <PageHeader title="Businesses" description="Every restaurant on the platform, with its status, owner and storefront address." />
+      <PageHeader
+        title="Businesses"
+        description="Every restaurant on the platform, with its status, owner and storefront address."
+        actions={tenants.length > 0 && newBusiness}
+      />
 
       {tenants.length === 0 ? (
         <Card>
-          <EmptyState icon={StoreIcon} title="No businesses yet">
-            Businesses you onboard appear here.
+          <EmptyState icon={StoreIcon} title="No businesses yet" action={newBusiness}>
+            Create the first business to start onboarding a restaurant.
           </EmptyState>
         </Card>
       ) : (
@@ -55,18 +65,27 @@ export default async function TenantsPage() {
                   {tenants.map((t) => {
                     const status = tenantStatus(t.status);
                     return (
-                      <tr key={t.id} className="transition-colors hover:bg-hover">
+                      <tr key={t.id} className="relative transition-colors hover:bg-hover">
                         <td className="px-5 py-3.5">
                           <div className="flex items-center gap-3">
                             <Avatar name={t.name} seed={t.id} size="sm" />
                             <div className="min-w-0">
-                              <p className="truncate font-medium text-ink">{t.name}</p>
+                              <Link href={`/tenants/${t.id}`} className="block truncate font-medium text-ink after:absolute after:inset-0 hover:underline">
+                                {t.name}
+                              </Link>
                               <p className="truncate text-xs text-ink-faint">{t.slug}</p>
                             </div>
                           </div>
                         </td>
-                        <td className="px-5 py-3.5 text-ink-muted">{t.primaryHost ?? "—"}</td>
-                        <td className="px-5 py-3.5 text-ink-muted">{t.ownerEmail ?? "No owner yet"}</td>
+                        <td className="px-5 py-3.5 whitespace-nowrap text-ink-muted">{t.primaryHost ?? "—"}</td>
+                        <td className="px-5 py-3.5 text-ink-muted">
+                          {t.ownerEmail ?? (t.pendingOwnerEmail ? (
+                            <span className="flex flex-wrap items-center gap-2">
+                              {t.pendingOwnerEmail}
+                              <Badge tone="warning">Invite pending</Badge>
+                            </span>
+                          ) : "No owner yet")}
+                        </td>
                         <td className="px-5 py-3.5 text-right tabular-nums text-ink">{t.activeMembers}</td>
                         <td className="px-5 py-3.5">
                           <Badge tone={status.tone} dot>{status.label}</Badge>

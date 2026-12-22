@@ -21,10 +21,13 @@ Never change the data model or a security rule silently. If the spec doesn't fit
 ## Current milestone
 
 M0 (scaffold) is done. M1 (tenancy and authentication, spec section 21) is built locally:
-registry and catalog tables, fixtures, isolation tests, core identity/access services, and
-admin sign-in with browser tests. Not yet in production. M2 (onboarding and platform admin)
-is in progress, one slice at a time: slice 1 (platform console sign-in, owner-only access,
-read-only business list) is done; next are seed-data cleanup and creating a business.
+registry and catalog tables, isolation tests, core identity/access services, and admin
+sign-in with browser tests. Not yet in production. M2 (onboarding and platform admin) is in
+progress, one slice at a time. Done: slice 1 (platform console sign-in, owner-only access,
+business list) and slice 2 (create a business: provisioning job with retry, business
+settings, detail page). Next: slice 3, owner invitation and acceptance. Until then,
+`DEV_INSTANT_OWNER=true` (local only, refused elsewhere) gives a new business's owner a
+login with `password123`; remove it when invitations land.
 Build one milestone at a time; isolation tests come
 before more tenant features.
 
@@ -43,8 +46,13 @@ before more tenant features.
 - `pnpm dev`, `pnpm build`
 - `pnpm check`: lint, typecheck and unit tests
 - `pnpm db:start` / `pnpm db:stop`: local Supabase (Docker)
-- `pnpm db:reset:local`: rebuild the local DB from migrations, add local runtime logins and
-  the two-tenant fixtures (`scripts/sql/local-fixtures.sql`, every password `password123`)
+- `pnpm db:reset:local`: rebuild the local DB from migrations with no business data: runtime
+  logins, the local deployment row and one platform owner (`owner@platform.test` /
+  `password123`; set `PLATFORM_OWNER_EMAIL` / `PLATFORM_OWNER_PASSWORD` to choose)
+- Test data: `pnpm test:db` and `pnpm test:e2e` load the fixtures
+  (`scripts/sql/test-fixtures.sql`) before a run and remove them after
+  (`test-fixtures-clean.sql`). Test accounts end in `@example.test`; don't use that
+  domain for real accounts. Don't run both suites at the same time.
 - `pnpm test:db`: database safety tests (local stack must be running)
 - `pnpm test:e2e`: browser tests (Chrome). If `pnpm dev` is already running, add `E2E_PORT=3000`;
   Next.js allows one dev server per app folder
@@ -77,7 +85,8 @@ before more tenant features.
 Slug `foodweb`, PKR, Asia/Karachi. Menu: Anda Shami Burger, Shawarma, Shawarma Pocket,
 Shawarma Platter, Wrap, Fries (S/M/L), Chicken Strips (1/3/5 pc), Wings (6 pc), Loaded Fries
 with chicken; Add Ons, Dips and Drinks. Brand colors: mustard, black, white, orange.
-Test fixtures use a second fictional tenant ("Test Pizza") with fake data only.
+Test fixtures use two fictional tenants ("Test Grill", "Test Pizza") with fake data only,
+never Food Web's real name or menu, so the real business can be onboarded locally.
 
 ## Git
 

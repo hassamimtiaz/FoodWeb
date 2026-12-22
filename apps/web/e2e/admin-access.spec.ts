@@ -2,7 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 
 import { ADMIN, PLATFORM, storefront } from "./hosts";
 
-const A = "00000000-0000-4000-a000-00000000000a"; // Food Web
+const A = "00000000-0000-4000-a000-00000000000a"; // Test Grill
 const B = "00000000-0000-4000-a000-00000000000b"; // Test Pizza
 
 async function signIn(page: Page, email: string, next = "/") {
@@ -13,20 +13,20 @@ async function signIn(page: Page, email: string, next = "/") {
 }
 
 test("an owner sees only their business and its menu", async ({ page }) => {
-  await signIn(page, "owner.foodweb@example.test");
+  await signIn(page, "owner.grill@example.test");
   await expect(page.getByRole("heading", { name: "Your businesses" })).toBeVisible();
-  await expect(page.getByRole("link", { name: /Food Web/ })).toBeVisible();
+  await expect(page.getByRole("link", { name: /Test Grill/ })).toBeVisible();
   await expect(page.getByRole("link", { name: /Test Pizza/ })).toHaveCount(0);
 
-  await page.getByRole("link", { name: /Food Web/ }).click();
+  await page.getByRole("link", { name: /Test Grill/ }).click();
   await expect(page.getByRole("heading", { name: "Menu", exact: true })).toBeVisible();
-  await expect(page.getByRole("link", { name: /Food Web.*Switch business/ })).toBeVisible();
-  await expect(page.getByRole("cell", { name: "Anda Shami Burger" })).toBeVisible();
+  await expect(page.getByRole("link", { name: /Test Grill.*Switch business/ })).toBeVisible();
+  await expect(page.getByRole("cell", { name: "Grill Burger" })).toBeVisible();
   await expect(page.getByText("Margherita")).toHaveCount(0);
 });
 
 test("an owner gets 404 for another business, even with its exact id", async ({ page }) => {
-  await signIn(page, "owner.foodweb@example.test");
+  await signIn(page, "owner.grill@example.test");
   await expect(page.getByRole("heading", { name: "Your businesses" })).toBeVisible();
   const res = await page.goto(`${ADMIN}/t/${B}/menu`);
   expect(res?.status()).toBe(404);
@@ -35,10 +35,12 @@ test("an owner gets 404 for another business, even with its exact id", async ({ 
 
 test("a person in two businesses can open both", async ({ page }) => {
   await signIn(page, "multi@example.test");
-  await expect(page.getByRole("link", { name: /Food Web/ })).toBeVisible();
+  await expect(page.getByRole("link", { name: /Test Grill/ })).toBeVisible();
   await expect(page.getByRole("link", { name: /Test Pizza/ })).toBeVisible();
   await page.goto(`${ADMIN}/t/${B}/menu`);
   await expect(page.getByRole("cell", { name: "Margherita" })).toBeVisible();
+  // Each business's own currency (Test Pizza: USD).
+  await expect(page.getByRole("cell", { name: "US$12" })).toBeVisible();
 });
 
 test("a disabled membership shows no businesses and no menu", async ({ page }) => {
@@ -50,27 +52,27 @@ test("a disabled membership shows no businesses and no menu", async ({ page }) =
 test("signed-out visitors go to sign-in and come back where they were going", async ({ page }) => {
   await page.goto(`${ADMIN}/t/${A}/menu`);
   await expect(page).toHaveURL(/\/login\?next=/);
-  await page.getByLabel("Email").fill("kitchen.foodweb@example.test");
+  await page.getByLabel("Email").fill("kitchen.grill@example.test");
   await page.getByLabel("Password").fill("password123");
   await page.getByRole("button", { name: "Sign in" }).click();
   await expect(page).toHaveURL(`${ADMIN}/t/${A}/menu`);
   await expect(page.getByRole("heading", { name: "Menu", exact: true })).toBeVisible();
-  await expect(page.getByRole("link", { name: /Food Web.*Kitchen/ })).toBeVisible();
+  await expect(page.getByRole("link", { name: /Test Grill.*Kitchen/ })).toBeVisible();
 });
 
 test("a wrong password is refused", async ({ page }) => {
   await page.goto(`${ADMIN}/login`);
-  await page.getByLabel("Email").fill("owner.foodweb@example.test");
+  await page.getByLabel("Email").fill("owner.grill@example.test");
   await page.getByLabel("Password").fill("wrong-password");
   await page.getByRole("button", { name: "Sign in" }).click();
   // getByRole("alert") would also match the route announcer Next.js adds to every page.
   await expect(page.getByText("Wrong email or password.")).toBeVisible();
   // The email stays filled in after a failed attempt.
-  await expect(page.getByLabel("Email")).toHaveValue("owner.foodweb@example.test");
+  await expect(page.getByLabel("Email")).toHaveValue("owner.grill@example.test");
 });
 
 test("navigation only shows what the role allows", async ({ page }) => {
-  await signIn(page, "kitchen.foodweb@example.test", `/t/${A}/menu`);
+  await signIn(page, "kitchen.grill@example.test", `/t/${A}/menu`);
   const nav = page.getByRole("navigation", { name: "Main" });
   await expect(nav.getByRole("link", { name: "Menu" })).toHaveAttribute("aria-current", "page");
   await expect(nav.getByText("Orders")).toBeVisible();
@@ -97,12 +99,12 @@ test("the theme can be switched and is remembered", async ({ page }) => {
 });
 
 test("sign-in never redirects to another site", async ({ page }) => {
-  await signIn(page, "owner.foodweb@example.test", "//evil.example/steal");
+  await signIn(page, "owner.grill@example.test", "//evil.example/steal");
   await expect(page).toHaveURL(`${ADMIN}/`);
 });
 
 test("the session cookie is host-only and sign-out ends it", async ({ page, context }) => {
-  await signIn(page, "owner.foodweb@example.test");
+  await signIn(page, "owner.grill@example.test");
   await expect(page.getByRole("heading", { name: "Your businesses" })).toBeVisible();
   const auth = (await context.cookies()).filter((c) => c.name.includes("auth-token"));
   expect(auth.length).toBeGreaterThan(0);
@@ -116,6 +118,6 @@ test("the session cookie is host-only and sign-out ends it", async ({ page, cont
 
 test("internal routes and unknown hosts are not reachable", async ({ request }) => {
   expect((await request.get(`${ADMIN}/admin/login`)).status()).toBe(404);
-  expect((await request.get(`${storefront("foodweb")}/`)).status()).toBe(404);
+  expect((await request.get(`${storefront("testgrill")}/`)).status()).toBe(404);
   expect((await request.get(`${PLATFORM}/platform/tenants`)).status()).toBe(404);
 });

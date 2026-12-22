@@ -1,5 +1,5 @@
 import "server-only";
-import { createDeploymentRouter, type DeploymentRouter } from "@repo/core";
+import { createDeploymentRouter, type DeploymentRouter, type OnboardingDeps } from "@repo/core";
 import { createPool, type DbPool } from "@repo/core/db";
 import { serverEnv } from "./env";
 
@@ -15,4 +15,11 @@ export function pools() {
     };
   }
   return g.__pools;
+}
+
+/** Where new businesses go: this app's shared deployment, under the platform base domain. */
+export function onboardingDeps(): OnboardingDeps {
+  const env = serverEnv();
+  const { platform, router } = pools();
+  return { platform, router, deploymentId: env.APP_DEPLOYMENT_ID, baseDomain: env.PLATFORM_BASE_DOMAIN };
 }

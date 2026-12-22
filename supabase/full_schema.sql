@@ -1,6 +1,6 @@
 -- GENERATED FILE, do not edit. Rebuild with: pnpm db:schema
 -- Complete schema for a NEW, EMPTY Supabase project. Existing databases: use pnpm db:push.
--- Includes migrations up to: 20261221000400_app_catalog.sql
+-- Includes migrations up to: 20261221000700_platform_membership_insert.sql
 
 -- >>> 20261221000100_platform_schema.sql
 
@@ -316,3 +316,83 @@ begin
   end loop;
 end
 $$;
+
+-- >>> 20261221000500_platform_provisioning.sql
+
+-- PLATFORM: provisioning jobs and the writes onboarding needs (spec 9.1, 16.2; M2 ONB-002/003).
+-- Adds one table and grants. Changes no existing rows.
+
+create table platform.provisioning_jobs (
+  id uuid primary key default gen_random_uuid(),
+  tenant_id uuid not null references platform.tenants(id),
+  action text not null check (action in ('provision')),
+  -- One job per submitted request: a repeated submit finds this row instead of a new tenant.
+  idempotency_key text not null unique check (length(idempotency_key) between 16 and 100),
+  state text not null check (state in ('pending', 'running', 'succeeded', 'failed')),
+  -- Last step attempted, and each completed step with its time: {"data_plane": "<timestamp>", ...}.
+  step text,
+  completed_steps jsonb not null default '{}'::jsonb check (jsonb_typeof(completed_steps) = 'object'),
+  attempt integer not null default 1 check (attempt > 0),
+  -- What the operator asked for (owner email, currency, time zone). No secrets.
+  input jsonb not null default '{}'::jsonb check (jsonb_typeof(input) = 'object'),
+  next_attempt_at timestamptz,
+  result_ref text,
+  -- Safe to show to operators: no connection strings, tokens or stack traces.
+  last_error_redacted text check (length(last_error_redacted) <= 500),
+  created_by uuid references platform.identities(id),
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  finished_at timestamptz
+);
+
+create index provisioning_jobs_tenant_idx on platform.provisioning_jobs(tenant_id, created_at desc);
+
+alter table platform.provisioning_jobs enable row level security;
+alter table platform.provisioning_jobs force row level security;
+create policy provisioning_jobs_runtime on platform.provisioning_jobs
+  for all to platform_runtime using (true) with check (true);
+
+-- Onboarding writes, column-limited where the row already exists.
+grant select, insert on platform.provisioning_jobs to platform_runtime;
+grant update (state, step, completed_steps, attempt, next_attempt_at, result_ref, last_error_redacted, updated_at, finished_at)
+  on platform.provisioning_jobs to platform_runtime;
+grant insert on platform.tenants to platform_runtime;
+grant update (status, updated_at) on platform.tenants to platform_runtime;
+grant insert on platform.tenant_domains to platform_runtime;
+
+-- >>> 20261221000600_app_business_settings.sql
+
+-- APP: per-business settings, and the local tenant row written at provisioning
+-- (spec 9.2, 16.2 step 3; M2 ONB-003). Adds one table, one policy and grants.
+
+create table app.business_settings (
+  tenant_id uuid primary key references app.tenants(id),
+  -- ISO 4217 code. Money stays integer minor units (ADR-011).
+  currency text not null check (currency ~ '^[A-Z]{3}$'),
+  -- IANA time zone for business hours and local dates; validated by the API.
+  timezone text not null check (length(timezone) between 1 and 64),
+  public_enabled boolean not null default false,
+  ordering_enabled boolean not null default false,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+alter table app.business_settings enable row level security;
+alter table app.business_settings force row level security;
+create policy business_settings_tenant_scope on app.business_settings
+  for all to app_runtime
+  using (tenant_id = app.current_tenant_id())
+  with check (tenant_id = app.current_tenant_id());
+grant select, insert, update on app.business_settings to app_runtime;
+
+-- Provisioning creates the local tenant row inside that tenant's own context only.
+create policy tenants_self_insert on app.tenants
+  for insert to app_runtime
+  with check (id = app.current_tenant_id());
+grant insert on app.tenants to app_runtime;
+
+-- >>> 20261221000700_platform_membership_insert.sql
+
+-- PLATFORM: the platform runtime may add tenant memberships (owner on onboarding now,
+-- invitation acceptance in M2 slice 3). Grant only; changes no rows.
+grant insert on platform.tenant_memberships to platform_runtime;

@@ -20,7 +20,8 @@ const STATUS: Record<ErrorCode, number> = {
 
 export class AppError extends Error {
   readonly status: number;
-  constructor(readonly code: ErrorCode, message: string) {
+  /** For VALIDATION_FAILED: a safe message per input field. */
+  constructor(readonly code: ErrorCode, message: string, readonly fields?: Readonly<Record<string, string>>) {
     super(message);
     this.name = "AppError";
     this.status = STATUS[code];

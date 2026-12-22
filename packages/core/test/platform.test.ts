@@ -18,16 +18,16 @@ describe("listTenantsForPlatform", () => {
     const operator = await user(1, "platform@example.test");
     const rows = await listTenantsForPlatform(platform, operator);
     const bySlug = Object.fromEntries(rows.map((r) => [r.slug, r]));
-    expect(bySlug.foodweb).toMatchObject({
-      name: "Food Web", status: "active", primaryHost: "foodweb.localhost", ownerEmail: "owner.foodweb@example.test",
+    expect(bySlug.testgrill).toMatchObject({
+      name: "Test Grill", status: "active", primaryHost: "testgrill.localhost", ownerEmail: "owner.grill@example.test",
     });
     expect(bySlug.testpizza).toMatchObject({ primaryHost: "testpizza.localhost", ownerEmail: "owner.pizza@example.test" });
-    // Active members only: Food Web's disabled admin is not counted.
-    expect(bySlug.foodweb?.activeMembers).toBe(5);
+    // Active members only: Test Grill's disabled admin is not counted.
+    expect(bySlug.testgrill?.activeMembers).toBe(5);
   });
 
   it("refuses anyone who isn't a platform owner, including business owners", async () => {
-    for (const [n, email] of [[2, "owner.foodweb@example.test"], [4, "multi@example.test"]] as const) {
+    for (const [n, email] of [[2, "owner.grill@example.test"], [4, "multi@example.test"]] as const) {
       await expect(listTenantsForPlatform(platform, await user(n, email))).rejects.toMatchObject({ code: "FORBIDDEN" });
     }
   });

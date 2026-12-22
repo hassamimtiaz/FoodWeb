@@ -19,20 +19,20 @@ test("a platform owner sees every business", async ({ page }) => {
   await signIn(page, PLATFORM, "platform@example.test");
   await expect(page).toHaveURL(`${PLATFORM}/tenants`);
   await expect(page.getByRole("heading", { name: "Businesses", exact: true })).toBeVisible();
-  const foodweb = page.getByRole("row", { name: /Food Web/ });
-  await expect(foodweb).toContainText("foodweb.localhost");
-  await expect(foodweb).toContainText("owner.foodweb@example.test");
-  await expect(foodweb).toContainText("Active");
+  const grill = page.getByRole("row", { name: /Test Grill/ });
+  await expect(grill).toContainText("testgrill.localhost");
+  await expect(grill).toContainText("owner.grill@example.test");
+  await expect(grill).toContainText("Active");
   await expect(page.getByRole("row", { name: /Test Pizza/ })).toBeVisible();
 });
 
 test("restaurant staff can't use the platform console", async ({ page }) => {
-  await signIn(page, PLATFORM, "owner.foodweb@example.test");
+  await signIn(page, PLATFORM, "owner.grill@example.test");
   await expect(page.getByRole("heading", { name: "No platform access" })).toBeVisible();
-  await expect(page.getByText("owner.foodweb@example.test")).toHaveCount(0);
+  await expect(page.getByText("owner.grill@example.test")).toHaveCount(0);
   const res = await page.goto(`${PLATFORM}/tenants`);
   expect(res?.status()).toBe(403);
-  await expect(page.getByText("Food Web")).toHaveCount(0);
+  await expect(page.getByText("Test Grill")).toHaveCount(0);
 
   await page.getByRole("button", { name: "Sign out" }).click();
   await expect(page).toHaveURL(/\/login/);

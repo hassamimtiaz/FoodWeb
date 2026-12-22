@@ -41,13 +41,24 @@ describe("reads", () => {
     expect(rows).toEqual([]);
   });
 
+  it("each tenant sees only its own settings", async () => {
+    const a = await asTenant(A, async (db) => (await db.query("select tenant_id, currency from app.business_settings")).rows);
+    const b = await asTenant(B, async (db) => (await db.query("select tenant_id, currency from app.business_settings")).rows);
+    expect(a).toEqual([{ tenant_id: A, currency: "PKR" }]);
+    expect(b).toEqual([{ tenant_id: B, currency: "USD" }]);
+  });
+
+  it("a tenant can only create its own local tenant record", async () => {
+    await expect(asTenant(A, (db) => db.query("insert into app.tenants (id) values ($1)", [B]))).rejects.toThrow(/row-level security/);
+  });
+
   it("A sees only its own local tenant record", async () => {
     const rows = await asTenant(A, async (db) => (await db.query("select id from app.tenants")).rows);
     expect(rows).toEqual([{ id: A }]);
   });
 
   it("without tenant context nothing is visible", async () => {
-    for (const table of ["tenants", "branches", "categories", "menu_items"]) {
+    for (const table of ["tenants", "business_settings", "branches", "categories", "menu_items"]) {
       const { rows } = await app.query(`select count(*)::int as n from app.${table}`);
       expect(rows[0].n, table).toBe(0);
     }
