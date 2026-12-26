@@ -1,8 +1,7 @@
 "use server";
 
-import { createBusiness, isAppError, retryProvisioning } from "@repo/core";
-import { onboardingDeps } from "@/lib/server/db";
-import { createDevOwner, devInstantOwnerEnabled } from "@/lib/server/dev-owner";
+import { createBusiness, createOwnerInvite, isAppError, retryProvisioning, revokeInvite } from "@repo/core";
+import { inviteDeps, onboardingDeps, pools } from "@/lib/server/db";
 import { getPrincipal } from "@/lib/server/session";
 
 // No redirect() here (ADR-018): actions return where to go and the client navigates.
@@ -29,10 +28,11 @@ export async function createBusinessAction(_prev: NewBusinessState, form: FormDa
       { name: values.name!, slug: values.slug!, ownerEmail: values.ownerEmail!, currency: values.currency as "PKR", timezone: values.timezone! },
       String(form.get("idempotencyKey") ?? ""),
     );
-    // LOCAL ONLY: give the owner a login now instead of an invitation. If this fails, the
-    // detail page offers it again; the business itself is already created.
-    if (devInstantOwnerEnabled() && result.state === "succeeded") {
-      await createDevOwner(principal, result.tenantId).catch((e) => console.error("Dev owner login failed:", e));
+    // Invite the owner once setup is done (spec 16.2 step 7). A replayed request doesn't invite
+    // again. If this fails, the detail page shows it and offers to send a new invite.
+    if (result.state === "succeeded" && !result.replayed) {
+      await createOwnerInvite(inviteDeps(), principal, result.tenantId, values.ownerEmail!)
+        .catch((e) => console.error("Owner invite failed:", isAppError(e) ? e.message : e));
     }
     // Succeeded or failed, the detail page shows the setup steps (and Retry on failure).
     return { redirectTo: `/tenants/${result.tenantId}` };
@@ -54,15 +54,42 @@ export async function retryProvisioningAction(jobId: string): Promise<{ error?: 
   }
 }
 
-/** LOCAL ONLY (DEV_INSTANT_OWNER): give the pending owner a login with the dev password. */
-export async function createDevOwnerAction(tenantId: string): Promise<{ error?: string }> {
+export type InviteState = {
+  error?: string;
+  fields?: Readonly<Record<string, string>>;
+  email?: string;
+  /** The new link, shown once to copy. */
+  sent?: { link: string; email: string; emailed: boolean; reason?: string };
+};
+
+/** Sends a new owner invite (revoking any open one) and returns its link once. */
+export async function sendOwnerInviteAction(tenantId: string, _prev: InviteState, form: FormData): Promise<InviteState> {
+  const email = String(form.get("email") ?? "").slice(0, 320);
+  const principal = await getPrincipal();
+  if (!principal) return { error: "Your session ended. Sign in again.", email };
+  try {
+    const invite = await createOwnerInvite(inviteDeps(), principal, tenantId, email);
+    return {
+      email: invite.email,
+      sent: {
+        link: invite.link, email: invite.email, emailed: invite.delivery.sent,
+        reason: invite.delivery.sent ? undefined : invite.delivery.reason,
+      },
+    };
+  } catch (e) {
+    if (isAppError(e)) return { error: e.message, fields: e.fields, email };
+    throw e;
+  }
+}
+
+export async function revokeOwnerInviteAction(invitationId: string): Promise<{ error?: string }> {
   const principal = await getPrincipal();
   if (!principal) return { error: "Your session ended. Sign in again." };
-  if (!devInstantOwnerEnabled()) return { error: "This is only available in local development." };
   try {
-    await createDevOwner(principal, tenantId);
+    await revokeInvite(pools().platform, principal, invitationId);
     return {};
   } catch (e) {
-    return { error: e instanceof Error ? e.message : "Couldn't create the owner login." };
+    if (isAppError(e)) return { error: e.message };
+    throw e;
   }
 }

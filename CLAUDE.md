@@ -6,7 +6,7 @@ The product name will change: never hardcode a brand in code; brands come from t
 ## Source of truth
 
 1. `docs/architecture/Restaurant-SaaS-Technical-Specification.md` (the spec)
-2. `docs/adr/`: decisions that add to or change the spec. ADR-015 to ADR-019 matter most today:
+2. `docs/adr/`: decisions that add to or change the spec. ADR-015 to ADR-020 matter most today:
    - **ADR-015:** no NestJS yet. Next.js server code is the backend, but all business logic
      and SQL live in `packages/core` (no Next.js imports there), so NestJS can wrap it later.
    - **ADR-016:** one migration folder; each migration touches one plane, named
@@ -15,6 +15,8 @@ The product name will change: never hardcode a brand in code; brands come from t
    - **ADR-018:** one Next.js app (`apps/web`) for storefront, restaurant admin and platform admin.
    - **ADR-019:** UI uses the design system in `apps/web/components/ui` (read its README):
      semantic color tokens only, no raw colors, light and dark themes.
+   - **ADR-020:** invitation emails go straight to Resend (no outbox yet) and never to
+     reserved test domains; email config is `RESEND_API_KEY`, `EMAIL_FROM`, `ADMIN_URL`.
 
 Never change the data model or a security rule silently. If the spec doesn't fit, write an ADR.
 
@@ -25,9 +27,9 @@ registry and catalog tables, isolation tests, core identity/access services, and
 sign-in with browser tests. Not yet in production. M2 (onboarding and platform admin) is in
 progress, one slice at a time. Done: slice 1 (platform console sign-in, owner-only access,
 business list) and slice 2 (create a business: provisioning job with retry, business
-settings, detail page). Next: slice 3, owner invitation and acceptance. Until then,
-`DEV_INSTANT_OWNER=true` (local only, refused elsewhere) gives a new business's owner a
-login with `password123`; remove it when invitations land.
+settings, detail page) and slice 3 (owner invitations: emailed through Resend or copied,
+accepted on the admin host's `/invite/<token>` page; ADR-020). Next: slice 4, suspend and
+reactivate a business, and the platform audit log page.
 Build one milestone at a time; isolation tests come
 before more tenant features.
 

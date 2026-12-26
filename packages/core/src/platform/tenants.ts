@@ -15,11 +15,15 @@ export type PlatformTenantSummary = {
   primaryHost: string | null;
   /** Email of the first owner with a membership; null until the owner has accepted an invite. */
   ownerEmail: string | null;
-  /** Owner email given at onboarding, while no owner membership exists yet. */
+  /** While there is no owner: the latest invitation's email, else the one given at onboarding. */
   pendingOwnerEmail: string | null;
+  /** State of the latest owner invitation, while there is no owner. */
+  inviteState: InviteState | null;
   activeMembers: number;
   createdAt: Date;
 };
+
+export type InviteState = "pending" | "expired" | "revoked" | "accepted";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -27,10 +31,11 @@ const SUMMARY_COLUMNS = `
   t.id, t.name, t.slug, t.status, t.created_at as "createdAt",
   d.hostname as "primaryHost",
   owner.email as "ownerEmail",
-  case when owner.email is null then
+  case when owner.email is null then coalesce(inv.intended_email,
     (select j.input->>'ownerEmail' from platform.provisioning_jobs j
-      where j.tenant_id = t.id order by j.created_at desc limit 1)
+      where j.tenant_id = t.id order by j.created_at desc limit 1))
   end as "pendingOwnerEmail",
+  case when owner.email is null then inv.state end as "inviteState",
   (select count(*)::int from platform.tenant_memberships m
     where m.tenant_id = t.id and m.status = 'active') as "activeMembers"`;
 
@@ -42,7 +47,17 @@ const SUMMARY_FROM = `
       join platform.identities i on i.id = m.identity_id
      where m.tenant_id = t.id and m.role = 'owner' and m.status <> 'disabled'
      order by m.created_at, i.id limit 1
-  ) owner on true`;
+  ) owner on true
+  left join lateral (
+    select i.id, i.intended_email, i.expires_at, i.email_sent_at, i.email_error_redacted, i.created_at,
+           case when i.redeemed_at is not null then 'accepted'
+                when i.revoked_at is not null then 'revoked'
+                when i.expires_at <= now() then 'expired'
+                else 'pending' end as state
+      from platform.invitations i
+     where i.tenant_id = t.id and i.target_role = 'owner'
+     order by i.created_at desc, i.id limit 1
+  ) inv on true`;
 
 /** Every business in the registry, newest first (spec 12.4 GET /tenants). */
 export async function listTenantsForPlatform(platform: pg.Pool, principal: Principal): Promise<PlatformTenantSummary[]> {
@@ -67,8 +82,20 @@ export type ProvisioningJobView = {
   retryable: boolean;
 };
 
+/** The latest owner invitation, for the business detail page. Never includes the token. */
+export type OwnerInviteView = {
+  id: string;
+  email: string;
+  state: InviteState;
+  createdAt: Date;
+  expiresAt: Date;
+  emailSentAt: Date | null;
+  emailError: string | null;
+};
+
 export type PlatformTenantDetail = PlatformTenantSummary & {
   deploymentName: string;
+  invite: OwnerInviteView | null;
   currency: string | null;
   timezone: string | null;
   job: ProvisioningJobView | null;
@@ -79,8 +106,13 @@ export async function getTenantForPlatform(platform: pg.Pool, principal: Princip
   requirePlatformOwner(principal);
   if (!UUID.test(tenantId)) throw new AppError("NOT_FOUND", "Business not found.");
 
-  const { rows } = await platform.query<PlatformTenantSummary & { deploymentName: string }>(
-    `select ${SUMMARY_COLUMNS}, dep.name as "deploymentName" ${SUMMARY_FROM}
+  const { rows } = await platform.query<PlatformTenantSummary & { deploymentName: string; invite: OwnerInviteView | null }>(
+    `select ${SUMMARY_COLUMNS}, dep.name as "deploymentName",
+            case when inv.id is null then null else json_build_object(
+              'id', inv.id, 'email', inv.intended_email, 'state', inv.state, 'createdAt', inv.created_at,
+              'expiresAt', inv.expires_at, 'emailSentAt', inv.email_sent_at, 'emailError', inv.email_error_redacted)
+            end as invite
+       ${SUMMARY_FROM}
        join platform.deployments dep on dep.id = t.deployment_id
       where t.id = $1`,
     [tenantId],
@@ -100,8 +132,16 @@ export async function getTenantForPlatform(platform: pg.Pool, principal: Princip
   );
   const j = jobs.rows[0];
 
+  const invite = tenant.invite && {
+    ...tenant.invite,
+    createdAt: new Date(tenant.invite.createdAt),
+    expiresAt: new Date(tenant.invite.expiresAt),
+    emailSentAt: tenant.invite.emailSentAt ? new Date(tenant.invite.emailSentAt) : null,
+  };
+
   return {
     ...tenant,
+    invite,
     currency: j?.input.currency ?? null,
     timezone: j?.input.timezone ?? null,
     job: j

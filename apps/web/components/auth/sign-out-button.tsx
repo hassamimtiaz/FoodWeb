@@ -15,7 +15,10 @@ export function SignOutButton({
   collapse,
   variant = "ghost",
   className,
+  next,
 }: {
+  /** Return here after signing in again. */
+  next?: string;
   compact?: boolean;
   collapse?: boolean;
   variant?: ButtonVariant;
@@ -34,7 +37,7 @@ export function SignOutButton({
       className={cn(compact && "w-8 px-0", collapse && "max-sm:w-8 max-sm:px-0", className)}
       onClick={() =>
         startTransition(async () => {
-          const { redirectTo } = await signOut();
+          const { redirectTo } = await signOut(next);
           // Client navigation goes through proxy.ts; refresh drops pages cached while signed in.
           router.replace(redirectTo);
           router.refresh();

@@ -1,5 +1,7 @@
 import "server-only";
-import { createDeploymentRouter, type DeploymentRouter, type OnboardingDeps } from "@repo/core";
+import {
+  createDeploymentRouter, createResendMailer, type DeploymentRouter, type InviteDeps, type Mailer, type OnboardingDeps,
+} from "@repo/core";
 import { createPool, type DbPool } from "@repo/core/db";
 import { serverEnv } from "./env";
 
@@ -22,4 +24,16 @@ export function onboardingDeps(): OnboardingDeps {
   const env = serverEnv();
   const { platform, router } = pools();
   return { platform, router, deploymentId: env.APP_DEPLOYMENT_ID, baseDomain: env.PLATFORM_BASE_DOMAIN };
+}
+
+/** Resend when configured (never sends to reserved test domains); null shows links to copy instead. */
+function mailer(): Mailer | null {
+  const env = serverEnv();
+  return env.RESEND_API_KEY && env.EMAIL_FROM ? createResendMailer({ apiKey: env.RESEND_API_KEY, from: env.EMAIL_FROM }) : null;
+}
+
+/** Owner invitations: links point at the canonical admin URL. */
+export function inviteDeps(): InviteDeps {
+  const env = serverEnv();
+  return { platform: pools().platform, mailer: mailer(), adminUrl: env.ADMIN_URL, productName: env.PRODUCT_NAME };
 }

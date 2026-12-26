@@ -1,7 +1,9 @@
 import "server-only";
 import { cache } from "react";
 import { forbidden, notFound, redirect } from "next/navigation";
-import { isAppError, listMemberships, requireTenantAccess, resolvePrincipal, type Principal } from "@repo/core";
+import {
+  isAppError, listMemberships, requireTenantAccess, resolvePrincipal, type InviteAccount, type Principal,
+} from "@repo/core";
 import { pools } from "./db";
 import { serverEnv } from "./env";
 import { authClient } from "./supabase";
@@ -36,6 +38,27 @@ export const getPrincipal = cache(async (): Promise<Principal | null> => {
     throw e;
   }
 });
+
+/**
+ * The signed-in account for accepting an invitation. Asks the Auth server for the user, because
+ * whether the email is confirmed (email_confirmed_at) isn't a trustworthy token claim. Null when
+ * signed out, or when the token and the Auth user don't agree.
+ */
+export async function getInviteAccount(): Promise<InviteAccount | null> {
+  const principal = await getPrincipal();
+  if (!principal) return null;
+  const supabase = await authClient();
+  const { data: claims } = await supabase.auth.getClaims();
+  const { data, error } = await supabase.auth.getUser();
+  const user = data.user;
+  if (error || !user || !claims?.claims || user.id !== claims.claims.sub || !user.email) return null;
+  return {
+    issuer: serverEnv().AUTH_EXPECTED_ISSUER,
+    subject: user.id,
+    email: user.email.toLowerCase(),
+    emailVerified: !!user.email_confirmed_at,
+  };
+}
 
 /** Use in every staff page and server action. Redirects to sign-in when signed out. */
 export async function requirePrincipal(next = "/"): Promise<Principal> {

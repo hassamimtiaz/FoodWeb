@@ -10,14 +10,21 @@ export { listMenuItems, type AdminMenuItem } from "./catalog/menu";
 export { requirePlatformOwner } from "./platform/access";
 export {
   getTenantForPlatform, listTenantsForPlatform,
-  type PlatformTenantDetail, type PlatformTenantSummary, type ProvisioningJobView,
+  type PlatformTenantDetail, type PlatformTenantSummary, type ProvisioningJobView, type OwnerInviteView, type InviteState,
 } from "./platform/tenants";
 export {
   createBusiness, retryProvisioning, newBusinessSchema, PROVISIONING_STEPS,
   type NewBusinessInput, type OnboardingDeps, type ProvisioningOutcome, type ProvisioningStep,
 } from "./platform/onboarding";
 export { recordPlatformAudit, type PlatformAuditEntry } from "./platform/audit";
-export { addOwnerMembership } from "./platform/members";
+export {
+  createOwnerInvite, revokeInvite, previewInvite, acceptInvite, ownerInviteEmail, hashInviteToken, inviteLink, INVITE_TTL_DAYS,
+  type InviteDeps, type CreatedInvite, type InvitePreview, type InviteAccount,
+} from "./platform/invitations";
+export {
+  createResendMailer, guardTestAddresses, isUndeliverableAddress, escapeHtml,
+  type Mailer, type EmailMessage, type SendResult,
+} from "./notifications/mailer";
 export {
   getBusinessSettings, isValidTimeZone, timeZones, SUPPORTED_CURRENCIES,
   type BusinessSettings, type Currency,

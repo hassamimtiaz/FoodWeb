@@ -2,6 +2,8 @@ import "server-only";
 import { z } from "zod";
 
 // Server configuration (spec 18.3). Only the Supabase URL and publishable key are public.
+// An empty value (KEY=) counts as unset.
+const optional = <T extends z.ZodType>(t: T) => z.preprocess((v) => (v === "" ? undefined : v), t.optional());
 const host = z.string().min(1).regex(/^[a-z0-9.-]+$/, "lowercase hostname without port");
 const schema = z.object({
   APP_ENV: z.enum(["development", "staging", "production"]),
@@ -17,9 +19,12 @@ const schema = z.object({
   APP_DEPLOYMENT_ID: z.guid(),
   // The product's own name in the admin UI. Never hardcode it: the name will change.
   PRODUCT_NAME: z.string().trim().min(1).max(40).default("Restaurant platform"),
-  // LOCAL DEVELOPMENT ONLY: new businesses get an owner login (password "password123")
-  // straight away, instead of an invitation. Refused outside local development below.
-  DEV_INSTANT_OWNER: z.enum(["true", "false"]).default("false"),
+  // Canonical restaurant admin URL used in invitation emails (spec 7.3). Its host must be ADMIN_HOST.
+  ADMIN_URL: z.url(),
+  // Transactional email (Resend). Optional in development: without it, invite links are shown
+  // to copy instead of emailed. Required in staging and production.
+  RESEND_API_KEY: optional(z.string().trim().min(1)),
+  EMAIL_FROM: optional(z.string().trim().min(3).max(200)),
 });
 
 let cached: z.infer<typeof schema> | undefined;
@@ -38,11 +43,18 @@ export function serverEnv() {
         throw new Error(`${name} must use a restricted runtime login, not the owner role.`);
       }
     }
-    if (env.DEV_INSTANT_OWNER === "true") {
-      const host = new URL(env.NEXT_PUBLIC_SUPABASE_URL).hostname;
-      if (env.APP_ENV !== "development" || !["127.0.0.1", "localhost"].includes(host)) {
-        throw new Error("DEV_INSTANT_OWNER is only allowed with APP_ENV=development and a local Supabase.");
+    const admin = new URL(env.ADMIN_URL);
+    if (admin.hostname !== env.ADMIN_HOST || admin.pathname !== "/" || admin.search || admin.hash) {
+      throw new Error("ADMIN_URL must be the origin of ADMIN_HOST, e.g. https://admin.example.com.");
+    }
+    if (env.APP_ENV !== "development") {
+      if (admin.protocol !== "https:") throw new Error("ADMIN_URL must use https outside development.");
+      if (!env.RESEND_API_KEY || !env.EMAIL_FROM) {
+        throw new Error("RESEND_API_KEY and EMAIL_FROM are required outside development.");
       }
+    }
+    if (!!env.RESEND_API_KEY !== !!env.EMAIL_FROM) {
+      throw new Error("Set both RESEND_API_KEY and EMAIL_FROM, or neither.");
     }
     cached = env;
   }

@@ -11,3 +11,4 @@ change those. When a record replaces part of the specification, it says so.
 | [017](017-environments.md) | Environments: local Docker, hosted project is production | Accepted |
 | [018](018-one-web-app.md) | One Next.js app for storefront, restaurant admin and platform admin | Accepted |
 | [019](019-design-system-and-themes.md) | One token-based design system, light and dark themes | Accepted |
+| [020](020-invite-email-delivery.md) | Owner invitations sent directly through Resend until the outbox exists | Accepted, temporary |

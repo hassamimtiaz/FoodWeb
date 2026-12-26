@@ -98,6 +98,12 @@ export const CircleIcon = (p: IconProps) => (
 export const RetryIcon = (p: IconProps) => (
   <Icon {...p}><path d="M20 11a8 8 0 1 0-2.3 5.7" /><path d="M20 4v7h-7" /></Icon>
 );
+export const CopyIcon = (p: IconProps) => (
+  <Icon {...p}><rect x="8" y="8" width="13" height="13" rx="2" /><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3" /></Icon>
+);
+export const XIcon = (p: IconProps) => (
+  <Icon {...p}><path d="M6 6l12 12M18 6 6 18" /></Icon>
+);
 export const MailIcon = (p: IconProps) => (
   <Icon {...p}><rect x="3" y="5" width="18" height="14" rx="2" /><path d="m3.5 6.5 8.5 6.5 8.5-6.5" /></Icon>
 );

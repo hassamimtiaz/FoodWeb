@@ -5,7 +5,7 @@ import { randomUUID } from "node:crypto";
 import pg from "pg";
 import { afterAll, describe, expect, it } from "vitest";
 import {
-  addOwnerMembership, listMemberships, requireTenantAccess, createBusiness, createDeploymentRouter, getTenantForPlatform, resolvePrincipal, retryProvisioning,
+  createBusiness, createDeploymentRouter, getTenantForPlatform, resolvePrincipal, retryProvisioning,
   type NewBusinessInput, type OnboardingDeps,
 } from "../src";
 
@@ -168,40 +168,5 @@ describe("getTenantForPlatform", () => {
     for (const id of [randomUUID(), "nope"]) {
       await expect(getTenantForPlatform(platform, op, id)).rejects.toMatchObject({ code: "NOT_FOUND" });
     }
-  });
-});
-
-describe("addOwnerMembership", () => {
-  it("makes an account the owner, once, and it can then open the business", async () => {
-    const op = await operator();
-    const { tenantId } = await createBusiness(deps, op, input(), key());
-    // An account with no local Auth user behind it: the fixture cleanup removes its identity.
-    const account = { issuer: ISSUER, subject: randomUUID(), email: "fresh.owner@example.test" };
-
-    const first = await addOwnerMembership(platform, op, tenantId, account, "dev_password");
-    const again = await addOwnerMembership(platform, op, tenantId, account, "dev_password");
-    expect(first.created).toBe(true);
-    expect(again).toEqual({ identityId: first.identityId, created: false });
-
-    const newOwner = await resolvePrincipal(platform, account);
-    expect((await listMemberships(platform, newOwner)).map((m) => m.tenantId)).toEqual([tenantId]);
-    await expect(requireTenantAccess(platform, newOwner, tenantId)).resolves.toMatchObject({ role: "owner", allowedBranchIds: "all" });
-    expect(await getTenantForPlatform(platform, op, tenantId)).toMatchObject({ ownerEmail: "fresh.owner@example.test", pendingOwnerEmail: null });
-
-    const { rows } = await owner.query(
-      "select count(*)::int as n from platform.platform_audit_logs where tenant_id = $1 and action = 'tenant.owner.add'", [tenantId]);
-    expect(rows[0].n).toBe(1);
-  });
-
-  it("is only for platform owners, and only for businesses that finished setup", async () => {
-    const op = await operator();
-    const account = { issuer: ISSUER, subject: randomUUID(), email: "x.owner@example.test" };
-    const done = await createBusiness(deps, op, input(), key());
-    await expect(addOwnerMembership(platform, await ownerOfGrill(), done.tenantId, account, "dev_password"))
-      .rejects.toMatchObject({ code: "FORBIDDEN" });
-    await expect(addOwnerMembership(platform, op, randomUUID(), account, "dev_password")).rejects.toMatchObject({ code: "NOT_FOUND" });
-    const failed = await createBusiness(broken, op, input(), key());
-    await expect(addOwnerMembership(platform, op, failed.tenantId, account, "dev_password"))
-      .rejects.toMatchObject({ code: "VALIDATION_FAILED" });
   });
 });

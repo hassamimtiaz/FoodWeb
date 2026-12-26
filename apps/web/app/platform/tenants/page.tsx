@@ -82,7 +82,9 @@ export default async function TenantsPage() {
                           {t.ownerEmail ?? (t.pendingOwnerEmail ? (
                             <span className="flex flex-wrap items-center gap-2">
                               {t.pendingOwnerEmail}
-                              <Badge tone="warning">Invite pending</Badge>
+                              {t.inviteState === "pending" ? <Badge tone="warning">Invite pending</Badge>
+                                : t.inviteState === "expired" ? <Badge tone="danger">Invite expired</Badge>
+                                : <Badge tone="neutral">Not invited</Badge>}
                             </span>
                           ) : "No owner yet")}
                         </td>

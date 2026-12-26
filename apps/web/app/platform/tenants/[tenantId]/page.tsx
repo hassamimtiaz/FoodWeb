@@ -1,17 +1,15 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import Link from "next/link";
-import { getTenantForPlatform, type ProvisioningJobView, type ProvisioningStep } from "@repo/core";
+import { getTenantForPlatform, type PlatformTenantDetail, type ProvisioningJobView, type ProvisioningStep } from "@repo/core";
 import {
   Alert, ArrowLeftIcon, Avatar, Badge, Card, CardHeader, CheckIcon, CircleIcon, AlertIcon, SpinnerIcon, cn,
 } from "@/components/ui";
 import { pools } from "@/lib/server/db";
-import { DEV_OWNER_PASSWORD, devInstantOwnerEnabled } from "@/lib/server/dev-owner";
-import { serverEnv } from "@/lib/server/env";
 import { handleAppError, requirePlatformOwner } from "@/lib/server/session";
 import { PlatformShell } from "../../_components/platform-shell";
 import { tenantStatus } from "../../_components/labels";
-import { DevOwnerButton } from "./dev-owner-button";
+import { RevokeInviteButton, SendInviteForm } from "./owner-invite";
 import { RetryButton } from "./retry-button";
 
 export const metadata: Metadata = { title: "Business", robots: { index: false } };
@@ -77,13 +75,69 @@ function Detail({ label, children }: { label: string; children: ReactNode }) {
   );
 }
 
+const INVITE_BADGE = {
+  pending: { tone: "warning", label: "Invite pending" },
+  expired: { tone: "danger", label: "Invite expired" },
+  revoked: { tone: "neutral", label: "Invite revoked" },
+  accepted: { tone: "success", label: "Accepted" },
+} as const;
+
+/** Owner and invitation (spec 8.1 Invite, 13.1 tenant detail "owner invite"). */
+function OwnerCard({ tenant }: { tenant: PlatformTenantDetail }) {
+  const invite = tenant.invite;
+  if (tenant.ownerEmail) {
+    return (
+      <Card className="overflow-hidden">
+        <CardHeader title="Owner" actions={<Badge tone="success" dot>Active</Badge>} />
+        <p className="px-5 py-4 text-sm font-medium text-ink">{tenant.ownerEmail}</p>
+      </Card>
+    );
+  }
+
+  const canInvite = tenant.status === "onboarding" || tenant.status === "active";
+  const badge = invite ? INVITE_BADGE[invite.state] : undefined;
+  return (
+    <Card className="overflow-hidden">
+      <CardHeader
+        title="Owner"
+        description={canInvite ? "The owner accepts an invite to start setting up." : "Available when setup is complete."}
+        actions={badge ? <Badge tone={badge.tone} dot>{badge.label}</Badge> : <Badge tone="neutral">Not invited</Badge>}
+      />
+      {invite && (
+        <dl className="divide-y divide-line border-b border-line">
+          <Detail label="Invited">{invite.email}</Detail>
+          <Detail label="Email">
+            {invite.emailSentAt ? `Sent ${dateTime.format(invite.emailSentAt)} UTC`
+              : <span className="text-warning">{invite.emailError ?? "Not sent"}</span>}
+          </Detail>
+          <Detail label={invite.state === "expired" ? "Expired" : "Expires"}>{dateTime.format(invite.expiresAt)} UTC</Detail>
+        </dl>
+      )}
+      {canInvite && (
+        <div className="space-y-4 px-5 py-4">
+          {invite?.state === "pending" && (
+            <div className="flex items-center justify-between gap-3">
+              <p className="text-sm text-ink-muted">Sending a new invite cancels this one.</p>
+              <RevokeInviteButton invitationId={invite.id} />
+            </div>
+          )}
+          <SendInviteForm
+            tenantId={tenant.id}
+            email={invite?.email ?? tenant.pendingOwnerEmail ?? ""}
+            label={invite ? "Send new invite" : "Send invite"}
+          />
+        </div>
+      )}
+    </Card>
+  );
+}
+
 export default async function TenantDetailPage({ params }: PageProps<"/platform/tenants/[tenantId]">) {
   const { tenantId } = await params;
   const principal = await requirePlatformOwner(`/tenants/${tenantId}`);
   const tenant = await getTenantForPlatform(pools().platform, principal, tenantId).catch(handleAppError);
   const status = tenantStatus(tenant.status);
   const job = tenant.job;
-  const devOwner = devInstantOwnerEnabled();
 
   return (
     <PlatformShell principal={principal} active="tenants">
@@ -111,14 +165,6 @@ export default async function TenantDetailPage({ params }: PageProps<"/platform/
           <CardHeader title="Business" />
           <dl className="divide-y divide-line">
             <Detail label="Storefront address">{tenant.primaryHost ?? "Not registered yet"}</Detail>
-            <Detail label="Owner">
-              {tenant.ownerEmail ?? (
-                <span className="inline-flex flex-wrap items-center justify-end gap-2">
-                  {tenant.pendingOwnerEmail ?? "None"}
-                  {tenant.pendingOwnerEmail && <Badge tone="warning">Invite not sent</Badge>}
-                </span>
-              )}
-            </Detail>
             <Detail label="Currency">{tenant.currency ?? "—"}</Detail>
             <Detail label="Time zone">{tenant.timezone?.replaceAll("_", " ") ?? "—"}</Detail>
             <Detail label="Server">{tenant.deploymentName}</Detail>
@@ -140,24 +186,7 @@ export default async function TenantDetailPage({ params }: PageProps<"/platform/
             {job ? <SetupSteps job={job} /> : <p className="px-5 py-4 text-sm text-ink-muted">No setup has run for this business.</p>}
           </Card>
 
-          {devOwner && tenant.ownerEmail && (
-            <Alert tone="success" title="Owner can sign in">
-              Restaurant admin ({serverEnv().ADMIN_HOST}): <strong>{tenant.ownerEmail}</strong> with password{" "}
-              <strong>{DEV_OWNER_PASSWORD}</strong>. Local development only; invitations replace this later.
-            </Alert>
-          )}
-          {devOwner && !tenant.ownerEmail && tenant.pendingOwnerEmail && job?.state === "succeeded" && (
-            <Alert tone="warning" title="No owner login yet">
-              Create a login for {tenant.pendingOwnerEmail} with password {DEV_OWNER_PASSWORD} and make it the owner.
-              Local development only.
-              <DevOwnerButton tenantId={tenant.id} />
-            </Alert>
-          )}
-          {!devOwner && tenant.pendingOwnerEmail && !tenant.ownerEmail && (
-            <Alert tone="neutral" title="Owner invitation">
-              Sending the invitation to {tenant.pendingOwnerEmail} is the next feature being built. The email is saved.
-            </Alert>
-          )}
+          <OwnerCard tenant={tenant} />
         </div>
       </div>
     </PlatformShell>
