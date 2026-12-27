@@ -58,7 +58,7 @@ describe("reads", () => {
   });
 
   it("without tenant context nothing is visible", async () => {
-    for (const table of ["tenants", "business_settings", "branches", "categories", "menu_items"]) {
+    for (const table of ["tenants", "business_settings", "branches", "categories", "menu_items", "item_variants"]) {
       const { rows } = await app.query(`select count(*)::int as n from app.${table}`);
       expect(rows[0].n, table).toBe(0);
     }
@@ -90,6 +90,25 @@ describe("writes", () => {
 
   it("the runtime cannot delete catalog rows", async () => {
     await expect(asTenant(A, (db) => db.query("delete from app.menu_items"))).rejects.toThrow(/permission denied/);
+    await expect(asTenant(A, (db) => db.query("delete from app.item_variants"))).rejects.toThrow(/permission denied/);
+  });
+
+  it("sizes: each tenant sees only its own, and A cannot add a size to B's item", async () => {
+    const a = await asTenant(A, async (db) => (await db.query("select id from app.item_variants")).rows);
+    const b = await asTenant(B, async (db) => (await db.query("select name from app.item_variants order by sort_order")).rows);
+    expect(a).toEqual([]);
+    expect(b.map((r) => r.name)).toEqual(["Small", "Large"]);
+
+    const addSize = (tenantId: string) => ({
+      text: "insert into app.item_variants (tenant_id, item_id, name, price_delta_minor) values ($1, $2, 'Huge', 100)",
+      values: [tenantId, B_ITEM],
+    });
+    await expect(asTenant(A, (db) => db.query(addSize(A)))).rejects.toThrow(/foreign key/);
+    await expect(asTenant(A, (db) => db.query(addSize(B)))).rejects.toThrow(/row-level security/);
+    const changed = await asTenant(A, async (db) =>
+      (await db.query("update app.item_variants set price_delta_minor = 0 where item_id = $1", [B_ITEM])).rowCount,
+    );
+    expect(changed).toBe(0);
   });
 
   it("a valid write inside the tenant works and is rolled back on error", async () => {

@@ -21,7 +21,7 @@ test("an owner sees only their business and its menu", async ({ page }) => {
   await page.getByRole("link", { name: /Test Grill/ }).click();
   await expect(page.getByRole("heading", { name: "Menu", exact: true })).toBeVisible();
   await expect(page.getByRole("link", { name: /Test Grill.*Switch business/ })).toBeVisible();
-  await expect(page.getByRole("cell", { name: "Grill Burger" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Grill Burger", exact: true })).toBeVisible();
   await expect(page.getByText("Margherita")).toHaveCount(0);
 });
 
@@ -38,9 +38,10 @@ test("a person in two businesses can open both", async ({ page }) => {
   await expect(page.getByRole("link", { name: /Test Grill/ })).toBeVisible();
   await expect(page.getByRole("link", { name: /Test Pizza/ })).toBeVisible();
   await page.goto(`${ADMIN}/t/${B}/menu`);
-  await expect(page.getByRole("cell", { name: "Margherita" })).toBeVisible();
-  // Each business's own currency (Test Pizza: USD).
-  await expect(page.getByRole("cell", { name: "US$12" })).toBeVisible();
+  const margherita = page.getByRole("row", { name: /Margherita/ });
+  await expect(margherita.getByRole("link", { name: "Margherita", exact: true })).toBeVisible();
+  // Each business's own currency (Test Pizza: USD); its sizes make a price range.
+  await expect(margherita).toContainText("US$12 – US$17");
 });
 
 test("a disabled membership shows no businesses and no menu", async ({ page }) => {

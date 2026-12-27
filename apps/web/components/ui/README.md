@@ -57,6 +57,14 @@ beside the tokens in `globals.css`. Check new pairs before adding them.
 focus returns to the button that opened it. Use it for confirmations of sensitive actions
 (spec 13.1); put the form inside and keep the destructive button last, `variant="danger"`.
 
+## Forms
+
+`Field`, `SelectField`, `TextAreaField` and `CheckboxField` wrap native controls in their
+label, so they need no ids. Pass `error` to show a message and mark the control invalid.
+A form whose `<select>` is controlled must not use `<form action>`: React resets the form
+after the action and the select shows a different option than its state. Submit with
+`onSubmit` and `startTransition` instead (see the menu item form).
+
 ## Themes
 
 Light, dark or system, chosen with `ThemeToggle` and stored in `localStorage` (`theme`).

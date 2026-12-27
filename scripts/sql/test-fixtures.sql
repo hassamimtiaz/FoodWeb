@@ -5,8 +5,9 @@
 --
 -- Tenant A: Test Grill   00000000-0000-4000-a000-00000000000a   PKR, Asia/Karachi
 -- Tenant B: Test Pizza   00000000-0000-4000-a000-00000000000b   USD, America/New_York
--- Tenant C: Test Cafe    00000000-0000-4000-a000-00000000000c   PKR; for status tests (suspend/resume),
---           so they never disturb A and B, which other tests use at the same time.
+-- Tenant C: Test Cafe    00000000-0000-4000-a000-00000000000c   PKR; starts with an empty menu. For
+--           status tests (suspend/resume) and menu-editing tests, so they never disturb A
+--           and B, which other tests read at the same time.
 -- Every account ends in @example.test: the cleanup removes exactly those.
 
 -- ---------------------------------------------------------------------------
@@ -112,3 +113,8 @@ insert into app.menu_items (tenant_id, id, category_id, name, slug, base_price_m
   ('00000000-0000-4000-a000-00000000000a', '00000000-0000-4000-9000-0000000000a2', '00000000-0000-4000-f000-0000000000a2', 'Chicken Wrap', 'chicken-wrap', 30000, true, 10),
   ('00000000-0000-4000-a000-00000000000a', '00000000-0000-4000-9000-0000000000a3', '00000000-0000-4000-f000-0000000000a2', 'Wrap Platter', 'wrap-platter', 95000, true, 20),
   ('00000000-0000-4000-a000-00000000000b', '00000000-0000-4000-9000-0000000000b1', '00000000-0000-4000-f000-0000000000b1', 'Margherita', 'margherita', 1200, true, 10);
+
+-- Sizes: only Test Pizza has them, for the isolation tests.
+insert into app.item_variants (tenant_id, id, item_id, name, price_delta_minor, sort_order) values
+  ('00000000-0000-4000-a000-00000000000b', '00000000-0000-4000-9100-0000000000b1', '00000000-0000-4000-9000-0000000000b1', 'Small', 0, 10),
+  ('00000000-0000-4000-a000-00000000000b', '00000000-0000-4000-9100-0000000000b2', '00000000-0000-4000-9000-0000000000b1', 'Large', 500, 20);

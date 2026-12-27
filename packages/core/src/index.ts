@@ -7,6 +7,12 @@ export {
 export { permissionsFor, TENANT_ROLES, type TenantRole, type Permission } from "./identity/permissions";
 export { createDeploymentRouter, type DeploymentRouter } from "./deployments/router";
 export { listMenuItems, type AdminMenuItem } from "./catalog/menu";
+export {
+  getAdminMenu, getMenuItem, listCategoryOptions, createCategory, updateCategory, archiveCategory, moveCategory,
+  saveMenuItem, setItemAvailability, archiveMenuItem, moveMenuItem, MAX_VARIANTS,
+  type AdminCategory, type AdminMenuEntry, type AdminVariant, type CategoryOption, type CategoryInput,
+  type MenuItemInput, type VariantInput, type MoveDirection,
+} from "./catalog/manage";
 export { requirePlatformOwner } from "./platform/access";
 export {
   getTenantForPlatform, listTenantsForPlatform,

@@ -113,3 +113,29 @@ export function TextAreaField({
     </Frame>
   );
 }
+
+/**
+ * Labelled checkbox with an optional hint under the label. Native input, so keyboard,
+ * forms and screen readers work without extra code.
+ */
+export function CheckboxField({
+  label, hint, className, ...input
+}: { label: string; hint?: ReactNode; className?: string } & Omit<InputHTMLAttributes<HTMLInputElement>, "type">) {
+  return (
+    <label className={cn("flex cursor-pointer items-start gap-3", className)}>
+      <input
+        type="checkbox"
+        className={cn(
+          "mt-0.5 size-4 shrink-0 cursor-pointer rounded border-line-strong accent-accent",
+          "focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-accent/20",
+          "disabled:cursor-not-allowed disabled:opacity-60",
+        )}
+        {...input}
+      />
+      <span className="min-w-0">
+        <span className="block text-sm font-medium text-ink">{label}</span>
+        {hint && <span className="mt-0.5 block text-xs text-ink-faint">{hint}</span>}
+      </span>
+    </label>
+  );
+}

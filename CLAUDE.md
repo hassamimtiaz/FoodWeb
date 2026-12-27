@@ -24,14 +24,18 @@ Never change the data model or a security rule silently. If the spec doesn't fit
 
 M0 (scaffold) is done. M1 (tenancy and authentication, spec section 21) is built locally:
 registry and catalog tables, isolation tests, core identity/access services, and admin
-sign-in with browser tests. Not yet in production. M2 (onboarding and platform admin) is in
-progress, one slice at a time. Done: slice 1 (platform console sign-in, owner-only access,
+sign-in with browser tests. Not yet in production. M2 (onboarding and platform admin) is
+done except platform MFA. Done: slice 1 (platform console sign-in, owner-only access,
 business list) and slice 2 (create a business: provisioning job with retry, business
 settings, detail page) and slice 3 (owner invitations: emailed through Resend or copied,
 accepted on the admin host's `/invite/<token>` page; ADR-020) and slice 4 (suspend, resume
-and archive a business in one audited service; platform audit log page). Next: M3 (menu,
-branding, storefront). Platform MFA is deferred by the project owner; it must be built
-before any production deployment (spec requires MFA for platform owners).
+and archive a business in one audited service; platform audit log page). M3 (branding,
+domains, menu, storefront) is in progress. Done: slice 1 (menu management in the restaurant
+admin: categories, items and sizes in `packages/core/src/catalog/manage.ts`; sold-out
+switch, reorder, archive). Next: slice 2 (option groups: add-ons, dips), then item photos
+and branding, then hours, storefront and the publish checklist. Platform MFA is deferred
+by the project owner; it must be built before any production deployment (spec requires
+MFA for platform owners).
 Build one milestone at a time; isolation tests come
 before more tenant features.
 
@@ -89,7 +93,7 @@ before more tenant features.
 Slug `foodweb`, PKR, Asia/Karachi. Menu: Anda Shami Burger, Shawarma, Shawarma Pocket,
 Shawarma Platter, Wrap, Fries (S/M/L), Chicken Strips (1/3/5 pc), Wings (6 pc), Loaded Fries
 with chicken; Add Ons, Dips and Drinks. Brand colors: mustard, black, white, orange.
-Test fixtures use fictional tenants ("Test Grill", "Test Pizza", and "Test Cafe" for status tests) with fake data only,
+Test fixtures use fictional tenants ("Test Grill", "Test Pizza", and "Test Cafe", empty menu, for status and menu-editing tests) with fake data only,
 never Food Web's real name or menu, so the real business can be onboarded locally.
 
 ## Git

@@ -71,7 +71,7 @@ test("a platform owner creates a business, and the invited owner accepts and lan
   await owner.getByRole("button", { name: "Create account and accept" }).click();
   await expect(owner.getByRole("heading", { name: "Menu", exact: true })).toBeVisible();
   await expect(owner.getByText("Still being set up")).toBeVisible();
-  await expect(owner.getByText("No menu items yet")).toBeVisible();
+  await expect(owner.getByText("Start your menu")).toBeVisible(); // owners see the empty menu with "Add category"
 
   // The link is now used up for anyone else.
   const other = await freshPage(browser);

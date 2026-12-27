@@ -17,6 +17,24 @@ export function parseMoney(input: string): number | null {
   return minor <= MAX_MINOR ? minor : null;
 }
 
+/** Like parseMoney, but allows a leading minus sign (a size that costs less); null if invalid. */
+export function parseMoneyDelta(input: string): number | null {
+  const value = input.trim();
+  const negative = value.startsWith("-");
+  const minor = parseMoney(negative ? value.slice(1) : value.replace(/^\+/, ""));
+  if (minor === null) return null;
+  return negative ? -minor : minor;
+}
+
+/** Minor units as plain text for an input box: 35000 -> "350", 34950 -> "349.50", -5000 -> "-50". */
+export function minorToInput(minor: number): string {
+  const sign = minor < 0 ? "-" : "";
+  const abs = Math.abs(minor);
+  const whole = Math.floor(abs / 100);
+  const fraction = abs % 100;
+  return `${sign}${whole}${fraction ? `.${String(fraction).padStart(2, "0")}` : ""}`;
+}
+
 export function formatMoney(minor: number, currency: string, locale = "en-PK"): string {
   return new Intl.NumberFormat(locale, {
     style: "currency",
