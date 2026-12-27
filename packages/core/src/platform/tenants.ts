@@ -95,6 +95,8 @@ export type OwnerInviteView = {
 
 export type PlatformTenantDetail = PlatformTenantSummary & {
   deploymentName: string;
+  /** Last operator status change (suspend, resume, archive), if any. */
+  statusChange: { reason: string | null; at: Date; byEmail: string | null } | null;
   invite: OwnerInviteView | null;
   currency: string | null;
   timezone: string | null;
@@ -106,8 +108,13 @@ export async function getTenantForPlatform(platform: pg.Pool, principal: Princip
   requirePlatformOwner(principal);
   if (!UUID.test(tenantId)) throw new AppError("NOT_FOUND", "Business not found.");
 
-  const { rows } = await platform.query<PlatformTenantSummary & { deploymentName: string; invite: OwnerInviteView | null }>(
+  const { rows } = await platform.query<PlatformTenantSummary & {
+    deploymentName: string; invite: OwnerInviteView | null;
+    statusReason: string | null; statusChangedAt: Date | null; statusChangedBy: string | null;
+  }>(
     `select ${SUMMARY_COLUMNS}, dep.name as "deploymentName",
+            t.status_reason as "statusReason", t.status_changed_at as "statusChangedAt",
+            (select email from platform.identities where id = t.status_changed_by) as "statusChangedBy",
             case when inv.id is null then null else json_build_object(
               'id', inv.id, 'email', inv.intended_email, 'state', inv.state, 'createdAt', inv.created_at,
               'expiresAt', inv.expires_at, 'emailSentAt', inv.email_sent_at, 'emailError', inv.email_error_redacted)
@@ -139,8 +146,10 @@ export async function getTenantForPlatform(platform: pg.Pool, principal: Princip
     emailSentAt: tenant.invite.emailSentAt ? new Date(tenant.invite.emailSentAt) : null,
   };
 
+  const { statusReason, statusChangedAt, statusChangedBy, ...summary } = tenant;
   return {
-    ...tenant,
+    ...summary,
+    statusChange: statusChangedAt ? { reason: statusReason, at: statusChangedAt, byEmail: statusChangedBy } : null,
     invite,
     currency: j?.input.currency ?? null,
     timezone: j?.input.timezone ?? null,

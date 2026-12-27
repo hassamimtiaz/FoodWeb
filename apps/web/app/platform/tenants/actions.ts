@@ -1,6 +1,9 @@
 "use server";
 
-import { createBusiness, createOwnerInvite, isAppError, retryProvisioning, revokeInvite } from "@repo/core";
+import {
+  changeTenantStatus, createBusiness, createOwnerInvite, isAppError, retryProvisioning, revokeInvite,
+  type StatusAction, type TenantStatus,
+} from "@repo/core";
 import { inviteDeps, onboardingDeps, pools } from "@/lib/server/db";
 import { getPrincipal } from "@/lib/server/session";
 
@@ -90,6 +93,39 @@ export async function revokeOwnerInviteAction(invitationId: string): Promise<{ e
     return {};
   } catch (e) {
     if (isAppError(e)) return { error: e.message };
+    throw e;
+  }
+}
+
+export type StatusChangeState = {
+  error?: string;
+  fields?: Readonly<Record<string, string>>;
+  values?: { reason: string; confirmSlug: string };
+  done?: boolean;
+};
+
+const ACTIONS: readonly StatusAction[] = ["suspend", "resume", "archive"];
+
+/** Suspend, resume or archive a business; core checks the transition, reason and confirmation. */
+export async function changeStatusAction(
+  tenantId: string,
+  action: StatusAction,
+  expectedStatus: TenantStatus,
+  _prev: StatusChangeState,
+  form: FormData,
+): Promise<StatusChangeState> {
+  const values = {
+    reason: String(form.get("reason") ?? "").slice(0, 600),
+    confirmSlug: String(form.get("confirmSlug") ?? "").slice(0, 100),
+  };
+  if (!ACTIONS.includes(action)) return { error: "Unknown action.", values };
+  const principal = await getPrincipal();
+  if (!principal) return { error: "Your session ended. Sign in again.", values };
+  try {
+    await changeTenantStatus(pools().platform, principal, tenantId, action, { expectedStatus, ...values });
+    return { done: true };
+  } catch (e) {
+    if (isAppError(e)) return { error: e.message, fields: e.fields, values };
     throw e;
   }
 }

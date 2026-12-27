@@ -1,6 +1,6 @@
 -- GENERATED FILE, do not edit. Rebuild with: pnpm db:schema
 -- Complete schema for a NEW, EMPTY Supabase project. Existing databases: use pnpm db:push.
--- Includes migrations up to: 20261223000100_platform_invitation_writes.sql
+-- Includes migrations up to: 20261226000100_platform_tenant_status.sql
 
 -- >>> 20261221000100_platform_schema.sql
 
@@ -419,3 +419,20 @@ create unique index invitations_one_open_idx
 grant insert on platform.invitations to platform_runtime;
 grant update (redeemed_at, redeemed_by, revoked_at, email_sent_at, email_error_redacted)
   on platform.invitations to platform_runtime;
+
+-- >>> 20261226000100_platform_tenant_status.sql
+
+-- PLATFORM: suspend, resume and archive businesses (spec 8.2, 12.4; M2 ADM-001).
+-- Adds three nullable columns and grants. Changes no existing rows.
+
+-- Why and when the status last changed by an operator, shown in the platform console.
+-- Operator text only: no customer data, secrets or credentials.
+alter table platform.tenants
+  add column status_reason text check (length(status_reason) <= 500),
+  add column status_changed_at timestamptz,
+  add column status_changed_by uuid references platform.identities(id);
+
+-- The platform runtime records status changes and bumps routing_revision, so caches keyed
+-- on it (storefront host lookup, M3) see the change.
+grant update (status_reason, status_changed_at, status_changed_by, routing_revision)
+  on platform.tenants to platform_runtime;

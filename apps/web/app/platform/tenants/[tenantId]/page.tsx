@@ -1,7 +1,10 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import Link from "next/link";
-import { getTenantForPlatform, type PlatformTenantDetail, type ProvisioningJobView, type ProvisioningStep } from "@repo/core";
+import {
+  allowedStatusActions, getTenantForPlatform, listPlatformAudit,
+  type PlatformTenantDetail, type ProvisioningJobView, type ProvisioningStep,
+} from "@repo/core";
 import {
   Alert, ArrowLeftIcon, Avatar, Badge, Card, CardHeader, CheckIcon, CircleIcon, AlertIcon, SpinnerIcon, cn,
 } from "@/components/ui";
@@ -9,7 +12,9 @@ import { pools } from "@/lib/server/db";
 import { handleAppError, requirePlatformOwner } from "@/lib/server/session";
 import { PlatformShell } from "../../_components/platform-shell";
 import { tenantStatus } from "../../_components/labels";
+import { AuditList } from "../../_components/audit";
 import { RevokeInviteButton, SendInviteForm } from "./owner-invite";
+import { StatusActions } from "./status-actions";
 import { RetryButton } from "./retry-button";
 
 export const metadata: Metadata = { title: "Business", robots: { index: false } };
@@ -82,6 +87,39 @@ const INVITE_BADGE = {
   accepted: { tone: "success", label: "Accepted" },
 } as const;
 
+const STATUS_HELP: Partial<Record<PlatformTenantDetail["status"], string>> = {
+  onboarding: "Staff can set up the business. It becomes active when the owner publishes the storefront.",
+  active: "Open: the storefront takes orders.",
+  suspended: "The storefront is closed and new orders are refused. Staff can still sign in.",
+  archived: "Closed for good. Nobody can open it; its data and address are kept.",
+  provisioning_failed: "Setup didn't finish. Retry it from the Setup card.",
+};
+
+/** Lifecycle status and the operator actions allowed from it (spec 8.2, 12.4). */
+function StatusCard({ tenant }: { tenant: PlatformTenantDetail }) {
+  const status = tenantStatus(tenant.status);
+  const change = tenant.statusChange;
+  const actions = allowedStatusActions(tenant.status);
+  return (
+    <Card role="region" aria-label="Status" className="overflow-hidden">
+      <CardHeader title="Status" description={STATUS_HELP[tenant.status]} actions={<Badge tone={status.tone} dot>{status.label}</Badge>} />
+      {change && (
+        <dl className="divide-y divide-line border-b border-line">
+          {change.reason && <Detail label="Reason">{change.reason}</Detail>}
+          <Detail label="Changed">{dateTime.format(change.at)} UTC{change.byEmail ? ` by ${change.byEmail}` : ""}</Detail>
+        </dl>
+      )}
+      <div className="px-5 py-4">
+        {actions.length > 0 ? (
+          <StatusActions tenantId={tenant.id} slug={tenant.slug} status={tenant.status} actions={actions} />
+        ) : (
+          <p className="text-sm text-ink-faint">No status changes are available right now.</p>
+        )}
+      </div>
+    </Card>
+  );
+}
+
 /** Owner and invitation (spec 8.1 Invite, 13.1 tenant detail "owner invite"). */
 function OwnerCard({ tenant }: { tenant: PlatformTenantDetail }) {
   const invite = tenant.invite;
@@ -135,7 +173,10 @@ function OwnerCard({ tenant }: { tenant: PlatformTenantDetail }) {
 export default async function TenantDetailPage({ params }: PageProps<"/platform/tenants/[tenantId]">) {
   const { tenantId } = await params;
   const principal = await requirePlatformOwner(`/tenants/${tenantId}`);
-  const tenant = await getTenantForPlatform(pools().platform, principal, tenantId).catch(handleAppError);
+  const [tenant, activity] = await Promise.all([
+    getTenantForPlatform(pools().platform, principal, tenantId),
+    listPlatformAudit(pools().platform, principal, { tenantId, limit: 10 }),
+  ]).catch(handleAppError);
   const status = tenantStatus(tenant.status);
   const job = tenant.job;
 
@@ -161,16 +202,19 @@ export default async function TenantDetailPage({ params }: PageProps<"/platform/
       )}
 
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
-        <Card className="self-start overflow-hidden">
-          <CardHeader title="Business" />
-          <dl className="divide-y divide-line">
-            <Detail label="Storefront address">{tenant.primaryHost ?? "Not registered yet"}</Detail>
-            <Detail label="Currency">{tenant.currency ?? "—"}</Detail>
-            <Detail label="Time zone">{tenant.timezone?.replaceAll("_", " ") ?? "—"}</Detail>
-            <Detail label="Server">{tenant.deploymentName}</Detail>
-            <Detail label="Created">{dateTime.format(tenant.createdAt)} UTC</Detail>
-          </dl>
-        </Card>
+        <div className="space-y-6">
+          <Card className="overflow-hidden">
+            <CardHeader title="Business" />
+            <dl className="divide-y divide-line">
+              <Detail label="Storefront address">{tenant.primaryHost ?? "Not registered yet"}</Detail>
+              <Detail label="Currency">{tenant.currency ?? "—"}</Detail>
+              <Detail label="Time zone">{tenant.timezone?.replaceAll("_", " ") ?? "—"}</Detail>
+              <Detail label="Server">{tenant.deploymentName}</Detail>
+              <Detail label="Created">{dateTime.format(tenant.createdAt)} UTC</Detail>
+            </dl>
+          </Card>
+          <StatusCard tenant={tenant} />
+        </div>
 
         <div className="space-y-6">
           <Card className="overflow-hidden">
@@ -189,6 +233,15 @@ export default async function TenantDetailPage({ params }: PageProps<"/platform/
           <OwnerCard tenant={tenant} />
         </div>
       </div>
+
+      <Card className="mt-6 overflow-hidden">
+        <CardHeader
+          title="Recent activity"
+          actions={<Link href={`/audit?tenant=${tenant.id}`} className="text-sm font-medium text-accent hover:underline">View all</Link>}
+        />
+        {activity.entries.length > 0 ? <AuditList entries={activity.entries} />
+          : <p className="px-5 py-4 text-sm text-ink-muted">No activity recorded yet.</p>}
+      </Card>
     </PlatformShell>
   );
 }

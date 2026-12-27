@@ -50,7 +50,7 @@ const freshPage = async (browser: Browser) => (await browser.newContext()).newPa
 
 test("a platform owner creates a business, and the invited owner accepts and lands in it", async ({ page, browser }) => {
   const { name, slug, ownerEmail } = await createBusiness(page);
-  await expect(page.getByText("Setting up", { exact: true })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Status" }).getByText("Setting up", { exact: true })).toBeVisible();
   await expect(page.getByText("Complete", { exact: true })).toBeVisible();
   await expect(page.getByText(`${slug}.localhost`)).toBeVisible();
   // The invite was created with the business; test addresses are never emailed.
@@ -108,7 +108,7 @@ test("an invite can't be accepted by a different account, and a replaced link st
 
   // Revoking the open invite kills the link.
   await page.getByRole("button", { name: "Revoke" }).click();
-  await expect(page.getByText("Invite revoked")).toBeVisible();
+  await expect(page.getByText("Invite revoked").first()).toBeVisible();
   await visitor.goto(second);
   await expect(visitor.getByRole("heading", { name: "This invite link isn't valid" })).toBeVisible();
 });

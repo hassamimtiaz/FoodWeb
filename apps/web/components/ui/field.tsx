@@ -1,4 +1,4 @@
-import type { InputHTMLAttributes, ReactNode, SelectHTMLAttributes } from "react";
+import type { InputHTMLAttributes, ReactNode, SelectHTMLAttributes, TextareaHTMLAttributes } from "react";
 import { cn } from "./cn";
 
 const controlBase = cn(
@@ -94,6 +94,22 @@ export function SelectField({
           <path d="m7 10 5 5 5-5" />
         </svg>
       </span>
+    </Frame>
+  );
+}
+
+/** Labelled multi-line text input. */
+export function TextAreaField({
+  label, hint, error, aside, className, ...textarea
+}: Common & TextareaHTMLAttributes<HTMLTextAreaElement>) {
+  return (
+    <Frame label={label} hint={hint} error={error} aside={aside} className={className}>
+      <textarea
+        className={cn(inputStyles, "h-auto min-h-20 resize-y py-2 leading-relaxed")}
+        rows={3}
+        {...(error ? { "aria-invalid": true as const } : {})}
+        {...textarea}
+      />
     </Frame>
   );
 }

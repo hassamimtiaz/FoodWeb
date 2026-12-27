@@ -21,7 +21,8 @@ where i.email like '%@example.test'
 create temp table test_tenants on commit drop as
 select t.id
 from platform.tenants t
-where t.id in ('00000000-0000-4000-a000-00000000000a', '00000000-0000-4000-a000-00000000000b')
+where t.id in ('00000000-0000-4000-a000-00000000000a', '00000000-0000-4000-a000-00000000000b',
+               '00000000-0000-4000-a000-00000000000c')
    or t.created_by in (select id from test_identities);
 
 -- Data plane, children first.

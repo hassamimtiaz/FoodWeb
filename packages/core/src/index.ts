@@ -16,7 +16,12 @@ export {
   createBusiness, retryProvisioning, newBusinessSchema, PROVISIONING_STEPS,
   type NewBusinessInput, type OnboardingDeps, type ProvisioningOutcome, type ProvisioningStep,
 } from "./platform/onboarding";
-export { recordPlatformAudit, type PlatformAuditEntry } from "./platform/audit";
+export {
+  recordPlatformAudit, listPlatformAudit, type PlatformAuditEntry, type PlatformAuditView, type AuditFilter,
+} from "./platform/audit";
+export {
+  changeTenantStatus, allowedStatusActions, STATUS_TRANSITIONS, type StatusAction, type StatusChangeInput,
+} from "./platform/status";
 export {
   createOwnerInvite, revokeInvite, previewInvite, acceptInvite, ownerInviteEmail, hashInviteToken, inviteLink, INVITE_TTL_DAYS,
   type InviteDeps, type CreatedInvite, type InvitePreview, type InviteAccount,

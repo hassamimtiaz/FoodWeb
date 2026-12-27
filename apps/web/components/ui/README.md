@@ -25,6 +25,7 @@ admin). Change a token once and every screen follows, in both themes.
 | `surface` | Cards, sidebar, inputs |
 | `subtle` | Table headers, quiet fills, segmented controls |
 | `hover` | Hover overlay on rows and ghost buttons |
+| `backdrop` | Dimmed page behind a dialog |
 | `line`, `line-strong` | Borders: default, and inputs/hovered cards |
 | `ink`, `ink-muted`, `ink-faint` | Text: primary, secondary, tertiary (placeholders, captions) |
 | `accent`, `accent-hover`, `accent-fg` | Primary actions; `accent-fg` is text on `accent` |
@@ -49,6 +50,12 @@ beside the tokens in `globals.css`. Check new pairs before adding them.
 4. **Status never relies on color alone.** Badges carry a label, and `dot` for scanning.
 5. **Product name from config.** `ProductMark` takes `PRODUCT_NAME`; never write a brand
    into code.
+
+## Dialogs
+
+`Dialog` wraps the native `<dialog>`: focus stays inside, Esc and the backdrop close it,
+focus returns to the button that opened it. Use it for confirmations of sensitive actions
+(spec 13.1); put the form inside and keep the destructive button last, `variant="danger"`.
 
 ## Themes
 

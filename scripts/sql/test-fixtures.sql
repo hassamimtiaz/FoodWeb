@@ -1,10 +1,12 @@
--- TEST FIXTURES, LOCAL ONLY (spec 18.4). Two fictional businesses, fake data only.
+-- TEST FIXTURES, LOCAL ONLY (spec 18.4). Three fictional businesses, fake data only.
 -- Loaded by scripts/test-fixtures.mjs before a test run and removed after it
 -- (test-fixtures-clean.sql), so they never mix with businesses you onboard yourself.
 -- Never run against a hosted project. Every user's password: password123.
 --
 -- Tenant A: Test Grill   00000000-0000-4000-a000-00000000000a   PKR, Asia/Karachi
 -- Tenant B: Test Pizza   00000000-0000-4000-a000-00000000000b   USD, America/New_York
+-- Tenant C: Test Cafe    00000000-0000-4000-a000-00000000000c   PKR; for status tests (suspend/resume),
+--           so they never disturb A and B, which other tests use at the same time.
 -- Every account ends in @example.test: the cleanup removes exactly those.
 
 -- ---------------------------------------------------------------------------
@@ -19,7 +21,8 @@ with u(id, email) as (values
   ('00000000-0000-4000-b000-000000000006'::uuid, 'cashier.grill@example.test'),
   ('00000000-0000-4000-b000-000000000007'::uuid, 'kitchen.grill@example.test'),
   ('00000000-0000-4000-b000-000000000008'::uuid, 'disabled@example.test'),
-  ('00000000-0000-4000-b000-000000000009'::uuid, 'nobody@example.test')
+  ('00000000-0000-4000-b000-000000000009'::uuid, 'nobody@example.test'),
+  ('00000000-0000-4000-b000-000000000010'::uuid, 'owner.cafe@example.test')
 ),
 inserted as (
   insert into auth.users (
@@ -54,15 +57,18 @@ values ('00000000-0000-4000-d000-000000000001', 'owner');
 
 insert into platform.tenants (id, name, slug, deployment_id, status, created_by) values
   ('00000000-0000-4000-a000-00000000000a', 'Test Grill', 'testgrill', '00000000-0000-4000-c000-000000000001', 'active', '00000000-0000-4000-d000-000000000001'),
-  ('00000000-0000-4000-a000-00000000000b', 'Test Pizza', 'testpizza', '00000000-0000-4000-c000-000000000001', 'active', '00000000-0000-4000-d000-000000000001');
+  ('00000000-0000-4000-a000-00000000000b', 'Test Pizza', 'testpizza', '00000000-0000-4000-c000-000000000001', 'active', '00000000-0000-4000-d000-000000000001'),
+  ('00000000-0000-4000-a000-00000000000c', 'Test Cafe', 'testcafe', '00000000-0000-4000-c000-000000000001', 'active', '00000000-0000-4000-d000-000000000001');
 
 insert into platform.tenant_domains (tenant_id, hostname, type, status, tls_ready, is_primary, verified_at) values
   ('00000000-0000-4000-a000-00000000000a', 'testgrill.localhost', 'platform_subdomain', 'active', true, true, now()),
-  ('00000000-0000-4000-a000-00000000000b', 'testpizza.localhost', 'platform_subdomain', 'active', true, true, now());
+  ('00000000-0000-4000-a000-00000000000b', 'testpizza.localhost', 'platform_subdomain', 'active', true, true, now()),
+  ('00000000-0000-4000-a000-00000000000c', 'testcafe.localhost', 'platform_subdomain', 'active', true, true, now());
 
 insert into platform.tenant_memberships (tenant_id, identity_id, role, scope, status) values
   ('00000000-0000-4000-a000-00000000000a', '00000000-0000-4000-d000-000000000002', 'owner', 'all', 'active'),
   ('00000000-0000-4000-a000-00000000000b', '00000000-0000-4000-d000-000000000003', 'owner', 'all', 'active'),
+  ('00000000-0000-4000-a000-00000000000c', '00000000-0000-4000-d000-000000000010', 'owner', 'all', 'active'),
   ('00000000-0000-4000-a000-00000000000a', '00000000-0000-4000-d000-000000000004', 'admin', 'all', 'active'),
   ('00000000-0000-4000-a000-00000000000b', '00000000-0000-4000-d000-000000000004', 'admin', 'all', 'active'),
   ('00000000-0000-4000-a000-00000000000a', '00000000-0000-4000-d000-000000000005', 'branch_manager', 'assigned', 'active'),
@@ -81,16 +87,19 @@ insert into platform.membership_branch_grants (tenant_id, identity_id, branch_id
 -- ---------------------------------------------------------------------------
 insert into app.tenants (id) values
   ('00000000-0000-4000-a000-00000000000a'),
-  ('00000000-0000-4000-a000-00000000000b');
+  ('00000000-0000-4000-a000-00000000000b'),
+  ('00000000-0000-4000-a000-00000000000c');
 
 insert into app.business_settings (tenant_id, currency, timezone) values
   ('00000000-0000-4000-a000-00000000000a', 'PKR', 'Asia/Karachi'),
-  ('00000000-0000-4000-a000-00000000000b', 'USD', 'America/New_York');
+  ('00000000-0000-4000-a000-00000000000b', 'USD', 'America/New_York'),
+  ('00000000-0000-4000-a000-00000000000c', 'PKR', 'Asia/Karachi');
 
 insert into app.branches (tenant_id, id, name, slug) values
   ('00000000-0000-4000-a000-00000000000a', '00000000-0000-4000-e000-0000000000a1', 'Main', 'main'),
   ('00000000-0000-4000-a000-00000000000a', '00000000-0000-4000-e000-0000000000a2', 'Riverside', 'riverside'),
-  ('00000000-0000-4000-a000-00000000000b', '00000000-0000-4000-e000-0000000000b1', 'Downtown', 'downtown');
+  ('00000000-0000-4000-a000-00000000000b', '00000000-0000-4000-e000-0000000000b1', 'Downtown', 'downtown'),
+  ('00000000-0000-4000-a000-00000000000c', '00000000-0000-4000-e000-0000000000c1', 'Main', 'main');
 
 insert into app.categories (tenant_id, id, name, slug, published, sort_order) values
   ('00000000-0000-4000-a000-00000000000a', '00000000-0000-4000-f000-0000000000a1', 'Burgers', 'burgers', true, 10),

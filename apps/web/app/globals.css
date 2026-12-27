@@ -103,6 +103,7 @@
   --glow: color-mix(in oklab, var(--accent-400) 35%, transparent);
 
   --overlay-hover: color-mix(in oklab, var(--ink) 4%, transparent);
+  --backdrop: rgb(28 25 23 / 0.45);
   --shadow-card: 0 1px 2px rgb(28 25 23 / 0.04), 0 1px 3px rgb(28 25 23 / 0.06);
   --shadow-pop: 0 12px 32px -8px rgb(28 25 23 / 0.18);
 
@@ -151,6 +152,7 @@
   --glow: color-mix(in oklab, var(--accent-400) 22%, transparent);
 
   --overlay-hover: color-mix(in oklab, var(--ink) 6%, transparent);
+  --backdrop: rgb(0 0 0 / 0.65);
   --shadow-card: 0 0 0 1px rgb(0 0 0 / 0.2);
   --shadow-pop: 0 12px 32px -8px rgb(0 0 0 / 0.6);
 
@@ -196,6 +198,7 @@
   --color-panel-muted: var(--panel-muted);
   --color-panel-line: var(--panel-line);
   --color-hover: var(--overlay-hover);
+  --color-backdrop: var(--backdrop);
 
   --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
   --font-mono: var(--font-geist-mono), ui-monospace, monospace;

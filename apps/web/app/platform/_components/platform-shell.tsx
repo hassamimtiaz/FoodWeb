@@ -10,7 +10,7 @@ export type PlatformNavKey = "tenants" | "requests" | "audit" | "plans" | "deplo
 const NAV: ShellNavItem[] = [
   { key: "tenants", label: "Businesses", href: "/tenants", icon: StoreIcon },
   { key: "requests", label: "Requests", href: null, icon: InboxIcon },
-  { key: "audit", label: "Audit log", href: null, icon: AuditIcon },
+  { key: "audit", label: "Audit log", href: "/audit", icon: AuditIcon },
   { key: "plans", label: "Plans", href: null, icon: PlansIcon },
   { key: "deployments", label: "Deployments", href: null, icon: ServerIcon },
 ];
