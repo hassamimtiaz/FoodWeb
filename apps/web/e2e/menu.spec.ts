@@ -132,3 +132,86 @@ test("an owner can't open another business's item, even with its exact id", asyn
   // Test Grill's item, inside Test Cafe's admin: not found.
   expect((await page.goto(`${ADMIN}/t/${CAFE}/menu/items/00000000-0000-4000-9000-0000000000a1`))?.status()).toBe(404);
 });
+
+test("an owner creates an option group, adds it to an item, and archives it", async ({ page }) => {
+  const suffix = randomUUID().slice(0, 6);
+  const group = `Dips ${suffix}`;
+  const category = `Options ${suffix}`;
+  const item = `Wings ${suffix}`;
+
+  await signIn(page, "owner.cafe@example.test", `/t/${CAFE}/menu`);
+  await page.getByRole("link", { name: "Option groups" }).click();
+  await expect(page.getByRole("heading", { name: "Option groups", exact: true })).toBeVisible();
+
+  // Create the group; the rule is shown in words as it's typed.
+  await page.getByRole("link", { name: "Add option group" }).first().click();
+  await page.getByLabel(/^Name/).fill(group); // the label also reads out its hint
+  await page.getByLabel("Customers can choose up to").fill("2");
+  await expect(page.getByText("Optional, up to 2")).toBeVisible();
+  await page.getByLabel("Option 1 name").fill("Garlic");
+  await page.getByLabel("Extra price").first().fill("50");
+  await page.getByRole("button", { name: "Add option" }).click();
+  await expect(page.getByLabel("Option 2 name")).toBeFocused();
+  await page.getByLabel("Option 2 name").fill("Chilli");
+  await page.getByLabel("Extra price").nth(1).fill("50");
+  await page.getByRole("button", { name: "Add group" }).click();
+
+  await expect(page).toHaveURL(`${ADMIN}/t/${CAFE}/menu/options`);
+  const card = page.getByRole("listitem").filter({ hasText: group });
+  await expect(card).toContainText("Optional, up to 2 · used by 0 items");
+  await expect(card).toContainText("Garlic +Rs 50");
+
+  // A required count higher than the options offered is refused, and the options stay.
+  await card.getByRole("link", { name: group }).click();
+  await page.getByLabel("Customers must choose at least").fill("3");
+  await page.getByLabel("Customers can choose up to").fill("3");
+  await page.getByRole("button", { name: "Save changes" }).click();
+  await expect(page.getByText("Customers must pick 3, but only 2 options are offered.")).toBeVisible();
+  await expect(page.getByLabel("Option 2 name")).toHaveValue("Chilli");
+  await page.getByRole("link", { name: "Cancel" }).click();
+
+  // Add it to a new item.
+  await page.getByRole("link", { name: "Menu", exact: true }).first().click();
+  await page.getByRole("button", { name: "Add category" }).first().click();
+  await page.getByRole("dialog").getByLabel("Name").fill(category);
+  await page.getByRole("dialog").getByRole("button", { name: "Add category" }).click();
+  const region = page.getByRole("region", { name: category });
+  await region.getByRole("link", { name: `Add item to ${category}` }).click();
+  await page.getByLabel("Name", { exact: true }).fill(item);
+  await basePrice(page).fill("900");
+  await page.getByLabel("Add an option group").selectOption({ label: `${group} (Optional, up to 2)` });
+  await page.getByRole("button", { name: "Add", exact: true }).click();
+  await expect(page.getByRole("button", { name: `Remove ${group} from this item` })).toBeVisible();
+  await page.getByRole("button", { name: "Add item" }).click();
+  await expect(page).toHaveURL(`${ADMIN}/t/${CAFE}/menu`);
+  const row = region.getByRole("row", { name: new RegExp(item) });
+  await expect(row).toContainText(`Options: ${group}`);
+
+  // Archiving the group takes it off the item.
+  await page.getByRole("link", { name: "Option groups" }).click();
+  await expect(card).toContainText("used by 1 item");
+  await card.getByRole("link", { name: group }).click();
+  await page.getByRole("button", { name: "Archive group" }).click();
+  await expect(page.getByRole("dialog")).toContainText("It's removed from the 1 item that offer it.");
+  await page.getByRole("dialog").getByRole("button", { name: "Archive group" }).click();
+  await expect(page).toHaveURL(`${ADMIN}/t/${CAFE}/menu/options`);
+  await expect(page.getByText(group)).toHaveCount(0);
+  await page.getByRole("link", { name: "Menu", exact: true }).first().click();
+  await expect(row).not.toContainText("Options:");
+});
+
+test("staff without menu editing rights see option groups read-only", async ({ page }) => {
+  await signIn(page, "cashier.grill@example.test", `/t/${GRILL}/menu/options`);
+  await expect(page.getByRole("heading", { name: "Option groups", exact: true })).toBeVisible();
+  await expect(page.getByText("No option groups yet")).toBeVisible(); // Test Pizza's Toppings stay hidden
+  await expect(page.getByRole("link", { name: "Add option group" })).toHaveCount(0);
+  expect((await page.goto(`${ADMIN}/t/${GRILL}/menu/options/new`))?.status()).toBe(403);
+  // Test Pizza's group, from Test Grill: 403 for this role before anything is looked up.
+  expect((await page.goto(`${ADMIN}/t/${GRILL}/menu/options/00000000-0000-4000-9200-0000000000b1`))?.status()).toBe(403);
+});
+
+test("an owner can't open another business's option group", async ({ page }) => {
+  await signIn(page, "owner.cafe@example.test", `/t/${CAFE}/menu`);
+  await expect(page.getByRole("heading", { name: "Menu", exact: true })).toBeVisible();
+  expect((await page.goto(`${ADMIN}/t/${CAFE}/menu/options/00000000-0000-4000-9200-0000000000b1`))?.status()).toBe(404);
+});

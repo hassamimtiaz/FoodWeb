@@ -32,8 +32,9 @@ accepted on the admin host's `/invite/<token>` page; ADR-020) and slice 4 (suspe
 and archive a business in one audited service; platform audit log page). M3 (branding,
 domains, menu, storefront) is in progress. Done: slice 1 (menu management in the restaurant
 admin: categories, items and sizes in `packages/core/src/catalog/manage.ts`; sold-out
-switch, reorder, archive). Next: slice 2 (option groups: add-ons, dips), then item photos
-and branding, then hours, storefront and the publish checklist. Platform MFA is deferred
+switch, reorder, archive) and slice 2 (option groups such as dips and add-ons, with min/max
+choices, linked to items; `catalog/modifiers.ts`). Next: item photos and branding, then
+hours, storefront and the publish checklist. Platform MFA is deferred
 by the project owner; it must be built before any production deployment (spec requires
 MFA for platform owners).
 Build one milestone at a time; isolation tests come

@@ -9,10 +9,14 @@ export { createDeploymentRouter, type DeploymentRouter } from "./deployments/rou
 export { listMenuItems, type AdminMenuItem } from "./catalog/menu";
 export {
   getAdminMenu, getMenuItem, listCategoryOptions, createCategory, updateCategory, archiveCategory, moveCategory,
-  saveMenuItem, setItemAvailability, archiveMenuItem, moveMenuItem, MAX_VARIANTS,
+  saveMenuItem, setItemAvailability, archiveMenuItem, moveMenuItem, MAX_VARIANTS, MAX_ITEM_GROUPS,
   type AdminCategory, type AdminMenuEntry, type AdminVariant, type CategoryOption, type CategoryInput,
   type MenuItemInput, type VariantInput, type MoveDirection,
 } from "./catalog/manage";
+export {
+  listModifierGroups, getModifierGroup, saveModifierGroup, archiveModifierGroup, describeSelectionRule, MAX_OPTIONS,
+  type AdminModifierGroup, type AdminModifierOption, type ModifierGroupInput, type ModifierOptionInput,
+} from "./catalog/modifiers";
 export { requirePlatformOwner } from "./platform/access";
 export {
   getTenantForPlatform, listTenantsForPlatform,

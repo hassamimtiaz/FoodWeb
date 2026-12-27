@@ -1,8 +1,9 @@
 "use server";
 
 import {
-  archiveCategory, archiveMenuItem, createCategory, isAppError, moveCategory, moveMenuItem, requireTenantAccess,
-  saveMenuItem, setItemAvailability, updateCategory, type MoveDirection, type TenantContext, type VariantInput,
+  archiveCategory, archiveMenuItem, archiveModifierGroup, createCategory, isAppError, moveCategory, moveMenuItem,
+  requireTenantAccess, saveMenuItem, saveModifierGroup, setItemAvailability, updateCategory,
+  type ModifierOptionInput, type MoveDirection, type TenantContext, type VariantInput,
 } from "@repo/core";
 import { parseMoney, parseMoneyDelta } from "@repo/core/money";
 import { pools } from "@/lib/server/db";
@@ -70,16 +71,15 @@ export async function moveCategoryAction(tenantId: string, categoryId: string, d
 // Items
 // ---------------------------------------------------------------------------
 
-/** Form fields: name, categoryId, description, basePrice, published, available, variants.N.{id,name,price,enabled}. */
+/**
+ * Form fields: name, categoryId, description, basePrice, published, available,
+ * variants.N.{id,name,price,enabled}, and modifierGroupIds (repeated, in display order).
+ */
 export async function saveItemAction(
   tenantId: string, itemId: string | null, _prev: ItemFormState, form: FormData,
 ): Promise<ItemFormState> {
   const text = (key: string, max = 1000) => String(form.get(key) ?? "").slice(0, max);
-  const rows = [...form.keys()]
-    .map((k) => /^variants\.(\d{1,2})\.name$/.exec(k)?.[1])
-    .filter((n): n is string => n !== undefined)
-    .map(Number)
-    .sort((a, b) => a - b);
+  const rows = rowNumbers(form, "variants");
   const variants: VariantInput[] = rows.map((n) => {
     const id = text(`variants.${n}.id`, 36);
     return {
@@ -102,19 +102,31 @@ export async function saveItemAction(
         published: form.get("published") === "on",
         available: form.get("available") === "on",
         variants,
+        modifierGroupIds: form.getAll("modifierGroupIds").map((v) => String(v).slice(0, 36)).slice(0, 50),
       });
       return { redirectTo: `/t/${tenantId}/menu` };
     },
     // Field keys use the submitted row numbers, which match the rows on screen.
-    (e) => ({ error: e.message, fields: e.fields && remapRows(e.fields, rows) }),
+    (e) => ({ error: e.message, fields: e.fields && remapRows(e.fields, "variants", rows) }),
   );
 }
 
-/** The core numbers sizes 0..n-1 in submitted order; the form's row numbers may have gaps. */
-function remapRows(fields: Readonly<Record<string, string>>, rows: number[]): Record<string, string> {
+/** Row numbers of a repeated group of fields (e.g. variants.0.name, variants.2.name -> [0, 2]). */
+function rowNumbers(form: FormData, list: string): number[] {
+  const pattern = new RegExp(`^${list}\\.(\\d{1,2})\\.name$`);
+  return [...form.keys()]
+    .map((k) => pattern.exec(k)?.[1])
+    .filter((n): n is string => n !== undefined)
+    .map(Number)
+    .sort((a, b) => a - b);
+}
+
+/** The core numbers rows 0..n-1 in submitted order; the form's row numbers may have gaps. */
+function remapRows(fields: Readonly<Record<string, string>>, list: string, rows: number[]): Record<string, string> {
+  const pattern = new RegExp(`^${list}\\.(\\d+)\\.`);
   return Object.fromEntries(
     Object.entries(fields).map(([key, message]) => [
-      key.replace(/^variants\.(\d+)\./, (_, i: string) => `variants.${rows[Number(i)] ?? i}.`),
+      key.replace(pattern, (_, i: string) => `${list}.${rows[Number(i)] ?? i}.`),
       message,
     ]),
   );
@@ -132,6 +144,50 @@ export async function archiveItemAction(tenantId: string, itemId: string): Promi
   return asMember<ActionResult & { redirectTo?: string }>(
     tenantId,
     async (ctx) => (await archiveMenuItem(pools().router, ctx, itemId), { redirectTo: `/t/${tenantId}/menu` }),
+    (e) => ({ error: e.message }),
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Option groups
+// ---------------------------------------------------------------------------
+
+export type GroupFormState = ActionResult & { fields?: Readonly<Record<string, string>>; redirectTo?: string };
+
+/** Form fields: name, minSelections, maxSelections, options.N.{id,name,price,enabled}. */
+export async function saveGroupAction(
+  tenantId: string, groupId: string | null, _prev: GroupFormState, form: FormData,
+): Promise<GroupFormState> {
+  const text = (key: string, max = 200) => String(form.get(key) ?? "").slice(0, max);
+  // Whole numbers only; anything else becomes NaN and gets the field's usual message.
+  const whole = (key: string) => (/^\s*\d{1,3}\s*$/.test(text(key, 10)) ? Number(text(key, 10)) : Number.NaN);
+  const rows = rowNumbers(form, "options");
+  const options: ModifierOptionInput[] = rows.map((n) => {
+    const id = text(`options.${n}.id`, 36);
+    return {
+      ...(id ? { id } : {}),
+      name: text(`options.${n}.name`),
+      priceDeltaMinor: parseMoney(text(`options.${n}.price`, 30) || "0") ?? Number.NaN,
+      enabled: form.get(`options.${n}.enabled`) === "on",
+    };
+  });
+
+  return asMember<GroupFormState>(
+    tenantId,
+    async (ctx) => {
+      await saveModifierGroup(pools().router, ctx, groupId, {
+        name: text("name"), minSelections: whole("minSelections"), maxSelections: whole("maxSelections"), options,
+      });
+      return { redirectTo: `/t/${tenantId}/menu/options` };
+    },
+    (e) => ({ error: e.message, fields: e.fields && remapRows(e.fields, "options", rows) }),
+  );
+}
+
+export async function archiveGroupAction(tenantId: string, groupId: string): Promise<ActionResult & { redirectTo?: string }> {
+  return asMember<ActionResult & { redirectTo?: string }>(
+    tenantId,
+    async (ctx) => (await archiveModifierGroup(pools().router, ctx, groupId), { redirectTo: `/t/${tenantId}/menu/options` }),
     (e) => ({ error: e.message }),
   );
 }

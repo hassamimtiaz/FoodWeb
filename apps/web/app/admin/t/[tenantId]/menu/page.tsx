@@ -49,7 +49,12 @@ export default async function MenuPage({ params }: PageProps<"/admin/t/[tenantId
             ? `Build ${ctx.name}'s menu: categories, items, sizes and prices. Only items on the menu are shown to customers.`
             : `Everything on ${ctx.name}'s menu, with prices and what customers can order right now.`
         }
-        actions={canEdit && categories.length > 0 ? <CategoryDialogButton tenantId={tenantId} primary /> : undefined}
+        actions={
+          <>
+            <Link href={`/t/${tenantId}/menu/options`} className={buttonStyles({ variant: "secondary" })}>Option groups</Link>
+            {canEdit && categories.length > 0 && <CategoryDialogButton tenantId={tenantId} primary />}
+          </>
+        }
       />
 
       {categories.length === 0 ? (
@@ -126,6 +131,9 @@ export default async function MenuPage({ params }: PageProps<"/admin/t/[tenantId
                                   <span className="font-medium text-ink">{item.name}</span>
                                 )}
                                 {sizes.length > 0 && <p className="mt-0.5 text-xs text-ink-faint">{sizes.join(" · ")}</p>}
+                                {item.modifierGroups.length > 0 && (
+                                  <p className="mt-0.5 text-xs text-ink-faint">Options: {item.modifierGroups.map((g) => g.name).join(" · ")}</p>
+                                )}
                               </td>
                               <td className="whitespace-nowrap px-5 py-3.5 text-right tabular-nums text-ink">
                                 {priceText(item, settings.currency)}

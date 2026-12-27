@@ -7,20 +7,24 @@ import { useRouter } from "next/navigation";
 import type { AdminMenuEntry, CategoryOption } from "@repo/core";
 import { formatMoney, minorToInput, parseMoney, parseMoneyDelta } from "@repo/core/money";
 import {
-  Alert, ArchiveIcon, Button, Card, CardHeader, CheckboxField, Dialog, Field, PlusIcon, SelectField, SpinnerIcon,
-  TextAreaField, XIcon, buttonStyles,
+  Alert, ArchiveIcon, Button, Card, CardHeader, CheckboxField, ChevronDownIcon, ChevronUpIcon, Dialog, Field, PlusIcon,
+  SelectField, SpinnerIcon, TextAreaField, XIcon, buttonStyles,
 } from "@/components/ui";
 import { archiveItemAction, saveItemAction, type ItemFormState } from "../actions";
 
 const MAX_SIZES = 20;
 
+/** An option group the item can offer, with its rule in words ("Optional, up to 3"). */
+export type GroupChoice = { id: string; name: string; rule: string };
+
 type SizeRow = { key: string; id?: string; name: string; price: string; enabled: boolean };
 
 /** Add or edit one item with its sizes. Inputs are controlled, so typed values survive a failed save. */
-export function ItemForm({ tenantId, item, categories, defaultCategoryId, currency }: {
+export function ItemForm({ tenantId, item, categories, groups, defaultCategoryId, currency }: {
   tenantId: string;
   item: AdminMenuEntry | null;
   categories: CategoryOption[];
+  groups: GroupChoice[];
   defaultCategoryId?: string;
   currency: string;
 }) {
@@ -49,6 +53,8 @@ export function ItemForm({ tenantId, item, categories, defaultCategoryId, curren
     })),
   );
   const formRef = useRef<HTMLFormElement>(null);
+  const [groupIds, setGroupIds] = useState<string[]>(() => (item?.modifierGroups ?? []).map((g) => g.id));
+  const [groupToAdd, setGroupToAdd] = useState("");
 
   useEffect(() => {
     if (state.redirectTo) {
@@ -72,6 +78,14 @@ export function ItemForm({ tenantId, item, categories, defaultCategoryId, curren
     const total = base + delta;
     return total < 0 ? "Below zero" : formatMoney(total, currency);
   };
+  const groupById = new Map(groups.map((g) => [g.id, g]));
+  const unusedGroups = groups.filter((g) => !groupIds.includes(g.id));
+  const moveGroup = (i: number, by: -1 | 1) =>
+    setGroupIds((ids) => {
+      const next = [...ids];
+      [next[i], next[i + by]] = [next[i + by]!, next[i]!];
+      return next;
+    });
   const errors = state.fields ?? {};
   const menuHref = `/t/${tenantId}/menu`;
 
@@ -153,6 +167,69 @@ export function ItemForm({ tenantId, item, categories, defaultCategoryId, curren
           <Button variant="secondary" size="sm" onClick={addSize} disabled={sizes.length >= MAX_SIZES}>
             <PlusIcon /> Add size
           </Button>
+        </div>
+      </Card>
+
+      <Card>
+        <CardHeader
+          title="Options"
+          description="Optional. Choices such as dips or add-ons, shown to customers in this order."
+        />
+        <div className="space-y-3 p-5">
+          {errors.modifierGroupIds && <Alert tone="danger" role="alert">{errors.modifierGroupIds}</Alert>}
+          {groupIds.length === 0 ? (
+            <p className="text-sm text-ink-muted">No option groups on this item.</p>
+          ) : (
+            <ol className="divide-y divide-line rounded-control border border-line">
+              {groupIds.map((id, i) => {
+                const g = groupById.get(id);
+                if (!g) return null;
+                return (
+                  <li key={id} className="flex items-center justify-between gap-3 px-3 py-2.5">
+                    <input type="hidden" name="modifierGroupIds" value={id} />
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-medium text-ink">{g.name}</p>
+                      <p className="text-xs text-ink-faint">{g.rule}</p>
+                    </div>
+                    <span className="flex shrink-0 items-center gap-0.5">
+                      <Button size="sm" variant="ghost" className="px-1.5" disabled={i === 0} onClick={() => moveGroup(i, -1)} aria-label={`Move ${g.name} up`}>
+                        <ChevronUpIcon />
+                      </Button>
+                      <Button size="sm" variant="ghost" className="px-1.5" disabled={i === groupIds.length - 1} onClick={() => moveGroup(i, 1)} aria-label={`Move ${g.name} down`}>
+                        <ChevronDownIcon />
+                      </Button>
+                      <Button size="sm" variant="ghost" className="px-1.5" onClick={() => setGroupIds((ids) => ids.filter((x) => x !== id))} aria-label={`Remove ${g.name} from this item`}>
+                        <XIcon />
+                      </Button>
+                    </span>
+                  </li>
+                );
+              })}
+            </ol>
+          )}
+          {groups.length === 0 ? (
+            <p className="text-sm text-ink-muted">
+              You have no option groups yet. <Link href={`/t/${tenantId}/menu/options/new`} className="font-medium text-accent hover:underline">Create one</Link>, then add it here.
+            </p>
+          ) : unusedGroups.length > 0 && (
+            <div className="flex flex-wrap items-end gap-2">
+              {/* No name: this picker isn't submitted, only the list above is. */}
+              <SelectField label="Add an option group" value={groupToAdd} onChange={(e) => setGroupToAdd(e.target.value)} className="min-w-56 flex-1">
+                <option value="">Choose a group…</option>
+                {unusedGroups.map((g) => <option key={g.id} value={g.id}>{g.name} ({g.rule})</option>)}
+              </SelectField>
+              <Button
+                variant="secondary"
+                disabled={!groupToAdd}
+                onClick={() => {
+                  setGroupIds((ids) => [...ids, groupToAdd]);
+                  setGroupToAdd("");
+                }}
+              >
+                <PlusIcon /> Add
+              </Button>
+            </div>
+          )}
         </div>
       </Card>
 

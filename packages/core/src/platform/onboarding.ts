@@ -148,13 +148,14 @@ async function reserve(
     return { tenantId, jobId: job.rows[0]!.id, state: "failed", replayed: false };
   } catch (error) {
     await db.query("ROLLBACK").catch(() => undefined);
-    if (isUniqueViolation(error, "tenants_slug_key")) {
-      throw new AppError("VALIDATION_FAILED", "Check the highlighted fields.", { slug: "That address is already taken." });
-    }
-    // The same request submitted twice at once: the other one won; return its result.
-    if (isUniqueViolation(error, "provisioning_jobs_idempotency_key_key")) {
+    // The same request submitted twice at once: the other one won; return its result. Its
+    // tenant row takes the address first, so the loser usually fails on the slug, not the key.
+    if (isUniqueViolation(error, "tenants_slug_key") || isUniqueViolation(error, "provisioning_jobs_idempotency_key_key")) {
       const winner = await replay();
       if (winner) return winner;
+    }
+    if (isUniqueViolation(error, "tenants_slug_key")) {
+      throw new AppError("VALIDATION_FAILED", "Check the highlighted fields.", { slug: "That address is already taken." });
     }
     throw error;
   } finally {

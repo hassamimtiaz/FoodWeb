@@ -1,11 +1,11 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { getBusinessSettings, listCategoryOptions } from "@repo/core";
+import { getBusinessSettings, listModifierGroups, listCategoryOptions } from "@repo/core";
 import { Card, EmptyState, MenuBookIcon, buttonStyles } from "@/components/ui";
 import { pools } from "@/lib/server/db";
 import { handleAppError, requireTenant } from "@/lib/server/session";
 import { ItemForm } from "../item-form";
-import { ItemPageFrame, requireMenuEditor } from "../item-page";
+import { EditorFrame, groupChoices, requireMenuEditor } from "../../editor-frame";
 
 export const metadata: Metadata = { title: "Add item", robots: { index: false } };
 
@@ -14,15 +14,16 @@ export default async function NewItemPage({ params, searchParams }: PageProps<"/
   const { category } = await searchParams;
   const ctx = await requireTenant(tenantId, `/t/${tenantId}/menu/items/new`);
   requireMenuEditor(ctx);
-  const [categories, settings] = await Promise.all([
+  const [categories, groups, settings] = await Promise.all([
     listCategoryOptions(pools().router, ctx),
+    listModifierGroups(pools().router, ctx),
     getBusinessSettings(pools().router, ctx),
   ]).catch(handleAppError);
   // Only preselect a category that is really one of this business's live categories.
   const preselected = categories.find((c) => c.id === category)?.id;
 
   return (
-    <ItemPageFrame ctx={ctx} title="Add item" description="Name, price and optional sizes. You can change everything later.">
+    <EditorFrame ctx={ctx} back={{ href: `/t/${tenantId}/menu`, label: "Menu" }} title="Add item" description="Name, price and optional sizes. You can change everything later.">
       {categories.length === 0 ? (
         <Card>
           <EmptyState icon={MenuBookIcon} title="Add a category first">
@@ -33,8 +34,8 @@ export default async function NewItemPage({ params, searchParams }: PageProps<"/
           </div>
         </Card>
       ) : (
-        <ItemForm tenantId={tenantId} item={null} categories={categories} defaultCategoryId={preselected} currency={settings.currency} />
+        <ItemForm tenantId={tenantId} item={null} categories={categories} groups={groupChoices(groups)} defaultCategoryId={preselected} currency={settings.currency} />
       )}
-    </ItemPageFrame>
+    </EditorFrame>
   );
 }

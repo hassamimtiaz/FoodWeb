@@ -58,7 +58,8 @@ describe("reads", () => {
   });
 
   it("without tenant context nothing is visible", async () => {
-    for (const table of ["tenants", "business_settings", "branches", "categories", "menu_items", "item_variants"]) {
+    for (const table of ["tenants", "business_settings", "branches", "categories", "menu_items", "item_variants",
+                         "modifier_groups", "modifier_options", "item_modifier_groups"]) {
       const { rows } = await app.query(`select count(*)::int as n from app.${table}`);
       expect(rows[0].n, table).toBe(0);
     }
@@ -91,6 +92,31 @@ describe("writes", () => {
   it("the runtime cannot delete catalog rows", async () => {
     await expect(asTenant(A, (db) => db.query("delete from app.menu_items"))).rejects.toThrow(/permission denied/);
     await expect(asTenant(A, (db) => db.query("delete from app.item_variants"))).rejects.toThrow(/permission denied/);
+  });
+
+  it("option groups: each tenant sees only its own; A cannot link, add to or change B's", async () => {
+    const B_GROUP = "00000000-0000-4000-9200-0000000000b1";
+    for (const table of ["modifier_groups", "modifier_options", "item_modifier_groups"]) {
+      const a = await asTenant(A, async (db) => (await db.query(`select tenant_id from app.${table}`)).rows);
+      const b = await asTenant(B, async (db) => (await db.query(`select distinct tenant_id from app.${table}`)).rows);
+      expect(a, table).toEqual([]);
+      expect(b, table).toEqual([{ tenant_id: B }]);
+    }
+    const A_ITEM = "00000000-0000-4000-9000-0000000000a1";
+    // A's item with B's group, and an option in B's group: composite FKs reject both.
+    await expect(asTenant(A, (db) => db.query(
+      "insert into app.item_modifier_groups (tenant_id, item_id, group_id) values ($1, $2, $3)", [A, A_ITEM, B_GROUP],
+    ))).rejects.toThrow(/foreign key/);
+    await expect(asTenant(A, (db) => db.query(
+      "insert into app.modifier_options (tenant_id, group_id, name) values ($1, $2, 'Bacon')", [A, B_GROUP],
+    ))).rejects.toThrow(/foreign key/);
+    const touched = await asTenant(A, async (db) => [
+      (await db.query("update app.modifier_groups set name = 'x' where id = $1", [B_GROUP])).rowCount,
+      (await db.query("delete from app.item_modifier_groups where group_id = $1", [B_GROUP])).rowCount,
+    ]);
+    expect(touched).toEqual([0, 0]);
+    await expect(asTenant(A, (db) => db.query("delete from app.modifier_groups"))).rejects.toThrow(/permission denied/);
+    await expect(asTenant(A, (db) => db.query("delete from app.modifier_options"))).rejects.toThrow(/permission denied/);
   });
 
   it("sizes: each tenant sees only its own, and A cannot add a size to B's item", async () => {

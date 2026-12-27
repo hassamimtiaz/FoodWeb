@@ -118,3 +118,12 @@ insert into app.menu_items (tenant_id, id, category_id, name, slug, base_price_m
 insert into app.item_variants (tenant_id, id, item_id, name, price_delta_minor, sort_order) values
   ('00000000-0000-4000-a000-00000000000b', '00000000-0000-4000-9100-0000000000b1', '00000000-0000-4000-9000-0000000000b1', 'Small', 0, 10),
   ('00000000-0000-4000-a000-00000000000b', '00000000-0000-4000-9100-0000000000b2', '00000000-0000-4000-9000-0000000000b1', 'Large', 500, 20);
+
+-- Option groups: only Test Pizza has one, linked to Margherita, for the isolation tests.
+insert into app.modifier_groups (tenant_id, id, name, min_selections, max_selections) values
+  ('00000000-0000-4000-a000-00000000000b', '00000000-0000-4000-9200-0000000000b1', 'Toppings', 0, 3);
+insert into app.modifier_options (tenant_id, id, group_id, name, price_delta_minor, sort_order) values
+  ('00000000-0000-4000-a000-00000000000b', '00000000-0000-4000-9300-0000000000b1', '00000000-0000-4000-9200-0000000000b1', 'Olives', 100, 10),
+  ('00000000-0000-4000-a000-00000000000b', '00000000-0000-4000-9300-0000000000b2', '00000000-0000-4000-9200-0000000000b1', 'Mushrooms', 150, 20);
+insert into app.item_modifier_groups (tenant_id, item_id, group_id, display_order) values
+  ('00000000-0000-4000-a000-00000000000b', '00000000-0000-4000-9000-0000000000b1', '00000000-0000-4000-9200-0000000000b1', 10);

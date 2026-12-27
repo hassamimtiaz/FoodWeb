@@ -26,6 +26,9 @@ where t.id in ('00000000-0000-4000-a000-00000000000a', '00000000-0000-4000-a000-
    or t.created_by in (select id from test_identities);
 
 -- Data plane, children first.
+delete from app.item_modifier_groups where tenant_id in (select id from test_tenants);
+delete from app.modifier_options where tenant_id in (select id from test_tenants);
+delete from app.modifier_groups where tenant_id in (select id from test_tenants);
 delete from app.item_variants where tenant_id in (select id from test_tenants);
 delete from app.menu_items where tenant_id in (select id from test_tenants);
 delete from app.categories where tenant_id in (select id from test_tenants);

@@ -33,7 +33,8 @@ beforeAll(async () => {
 });
 
 const item = (categoryId: string, overrides: Partial<MenuItemInput> = {}): MenuItemInput => ({
-  categoryId, name: "Fries", description: "", basePriceMinor: 25000, published: true, available: true, variants: [], ...overrides,
+  categoryId, name: "Fries", description: "", basePriceMinor: 25000, published: true, available: true, variants: [],
+  modifierGroupIds: [], ...overrides,
 });
 const slugOf = async (table: string, id: string) =>
   (await owner.query(`select slug from app.${table} where id = $1`, [id])).rows[0].slug;

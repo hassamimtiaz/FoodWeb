@@ -1,16 +1,15 @@
 // Menu management for restaurant staff (spec 11.1, 12.3; M3 CAT-001): categories, items and
 // item sizes. Every write needs `menu.manage` and runs in one tenant transaction. Catalog
 // rows are archived, never deleted, so later orders can keep pointing at them.
-import type pg from "pg";
 import { z } from "zod";
-import { tenantTransaction } from "../db";
 import type { DeploymentRouter } from "../deployments/router";
 import { AppError } from "../errors";
-import { requirePermission, type TenantContext } from "../identity/access";
-import { MAX_MINOR } from "../money";
+import type { TenantContext } from "../identity/access";
+import { invalid, nameSchema as name, parse, priceSchema as price, readCatalog as read, UUID, writeCatalog as write, type Db } from "./common";
 import { nextFreeSlug, slugify } from "./slug";
 
 export const MAX_VARIANTS = 20;
+export const MAX_ITEM_GROUPS = 10;
 
 export type AdminVariant = { id: string; name: string; priceDeltaMinor: number; enabled: boolean };
 export type AdminMenuEntry = {
@@ -22,6 +21,8 @@ export type AdminMenuEntry = {
   published: boolean;
   available: boolean;
   variants: AdminVariant[];
+  /** Option groups the item offers, in the order customers see them. */
+  modifierGroups: { id: string; name: string }[];
 };
 export type AdminCategory = { id: string; name: string; slug: string; published: boolean; items: AdminMenuEntry[] };
 export type CategoryOption = { id: string; name: string };
@@ -36,18 +37,10 @@ export type MenuItemInput = {
   published: boolean;
   available: boolean;
   variants: VariantInput[];
+  /** Option group ids, in display order. */
+  modifierGroupIds: string[];
 };
 export type MoveDirection = "up" | "down";
-
-type Db = pg.PoolClient;
-
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
-const name = (max: number) =>
-  z.string().trim().min(1, "Enter a name.").max(max, `Use at most ${max} characters.`);
-// A typed price the form couldn't read arrives as NaN and gets the same message.
-const price = (message: string) =>
-  z.number({ error: message }).int(message).min(-MAX_MINOR, message).max(MAX_MINOR, message);
 
 const categorySchema = z.object({ name: name(100), published: z.boolean() });
 
@@ -67,6 +60,10 @@ const itemSchema = z
         enabled: z.boolean(),
       }))
       .max(MAX_VARIANTS, `An item can have at most ${MAX_VARIANTS} sizes.`),
+    modifierGroupIds: z
+      .array(z.string().regex(UUID, "Choose an option group."))
+      .max(MAX_ITEM_GROUPS, `An item can have at most ${MAX_ITEM_GROUPS} option groups.`)
+      .refine((ids) => new Set(ids).size === ids.length, "Each option group can be added once."),
   })
   .superRefine((item, ctx) => {
     const seen = new Set<string>();
@@ -82,35 +79,8 @@ const itemSchema = z
     });
   });
 
-// Field names the forms use: basePriceMinor -> basePrice, variants.0.priceDeltaMinor -> variants.0.price.
-const FIELD_NAMES: Record<string, string> = { basePriceMinor: "basePrice", priceDeltaMinor: "price" };
-
-function validationError(error: z.ZodError): AppError {
-  const fields: Record<string, string> = {};
-  for (const issue of error.issues) {
-    const key = issue.path.map((p) => FIELD_NAMES[String(p)] ?? String(p)).join(".") || "form";
-    fields[key] ??= issue.message;
-  }
-  return new AppError("VALIDATION_FAILED", "Check the highlighted fields.", fields);
-}
-
-function parse<T>(schema: z.ZodType<T>, input: unknown): T {
-  const parsed = schema.safeParse(input);
-  if (!parsed.success) throw validationError(parsed.error);
-  return parsed.data;
-}
-
 const categoryNotFound = () => new AppError("NOT_FOUND", "Category not found.");
 const itemNotFound = () => new AppError("NOT_FOUND", "Menu item not found.");
-
-function read<T>(router: DeploymentRouter, ctx: TenantContext, work: (db: Db) => Promise<T>) {
-  requirePermission(ctx, "menu.read");
-  return tenantTransaction(router.poolFor(ctx), ctx, work);
-}
-function write<T>(router: DeploymentRouter, ctx: TenantContext, work: (db: Db) => Promise<T>) {
-  requirePermission(ctx, "menu.manage");
-  return tenantTransaction(router.poolFor(ctx), ctx, work);
-}
 
 // ---------------------------------------------------------------------------
 // Reads
@@ -134,7 +104,9 @@ export async function getAdminMenu(router: DeploymentRouter, ctx: TenantContext)
         order by i.sort_order, i.created_at, i.id`,
       [ctx.tenantId],
     );
-    const variants = await variantsOf(db, ctx.tenantId, items.rows.map((i) => i.id));
+    const ids = items.rows.map((i) => i.id);
+    const variants = await variantsOf(db, ctx.tenantId, ids);
+    const groups = await groupsOf(db, ctx.tenantId, ids);
 
     const byCategory = new Map<string, AdminCategory>(
       categories.rows.map((c) => [c.id, { ...c, items: [] as AdminMenuEntry[] }]),
@@ -144,13 +116,14 @@ export async function getAdminMenu(router: DeploymentRouter, ctx: TenantContext)
         ...item,
         basePriceMinor: Number(item.basePriceMinor),
         variants: variants.get(item.id) ?? [],
+        modifierGroups: groups.get(item.id) ?? [],
       });
     }
     return [...byCategory.values()];
   });
 }
 
-/** One live item with its sizes, for the edit form. */
+/** One live item with its sizes and option groups, for the edit form. */
 export async function getMenuItem(router: DeploymentRouter, ctx: TenantContext, itemId: string): Promise<AdminMenuEntry> {
   return read(router, ctx, async (db) => {
     if (!UUID.test(itemId)) throw itemNotFound();
@@ -162,7 +135,13 @@ export async function getMenuItem(router: DeploymentRouter, ctx: TenantContext, 
     const item = rows[0];
     if (!item) throw itemNotFound();
     const variants = await variantsOf(db, ctx.tenantId, [itemId]);
-    return { ...item, basePriceMinor: Number(item.basePriceMinor), variants: variants.get(itemId) ?? [] };
+    const groups = await groupsOf(db, ctx.tenantId, [itemId]);
+    return {
+      ...item,
+      basePriceMinor: Number(item.basePriceMinor),
+      variants: variants.get(itemId) ?? [],
+      modifierGroups: groups.get(itemId) ?? [],
+    };
   });
 }
 
@@ -189,6 +168,26 @@ async function variantsOf(db: Db, tenantId: string, itemIds: string[]): Promise<
   for (const r of rows) {
     const list = result.get(r.item_id) ?? [];
     list.push({ id: r.id, name: r.name, priceDeltaMinor: Number(r.price_delta_minor), enabled: r.enabled });
+    result.set(r.item_id, list);
+  }
+  return result;
+}
+
+/** Live option groups linked to each item, in display order (archived groups are left out). */
+async function groupsOf(db: Db, tenantId: string, itemIds: string[]): Promise<Map<string, { id: string; name: string }[]>> {
+  const result = new Map<string, { id: string; name: string }[]>();
+  if (itemIds.length === 0) return result;
+  const { rows } = await db.query(
+    `select l.item_id, g.id, g.name
+       from app.item_modifier_groups l
+       join app.modifier_groups g on g.tenant_id = l.tenant_id and g.id = l.group_id
+      where l.tenant_id = $1 and l.item_id = any($2) and g.archived_at is null
+      order by l.display_order, g.name, g.id`,
+    [tenantId, itemIds],
+  );
+  for (const r of rows) {
+    const list = result.get(r.item_id) ?? [];
+    list.push({ id: r.id, name: r.name });
     result.set(r.item_id, list);
   }
   return result;
@@ -285,7 +284,7 @@ export async function saveMenuItem(
       [ctx.tenantId, data.categoryId],
     );
     if (category.rowCount === 0) {
-      throw new AppError("VALIDATION_FAILED", "Check the highlighted fields.", { categoryId: "Choose a category." });
+      throw invalid({ categoryId: "Choose a category." });
     }
     const description = data.description || null;
     const nextSort = `(select coalesce(max(sort_order), 0) + 10 from app.menu_items where tenant_id = $1 and category_id = $2)`;
@@ -320,6 +319,7 @@ export async function saveMenuItem(
     }
 
     await replaceVariants(db, ctx.tenantId, id, data.variants);
+    await replaceGroupLinks(db, ctx.tenantId, id, data.modifierGroupIds);
     return { id };
   });
 }
@@ -334,9 +334,7 @@ async function replaceVariants(db: Db, tenantId: string, itemId: string, variant
   variants.forEach((v, i) => {
     if (v.id === undefined) return;
     if (!live.has(v.id) || kept.has(v.id)) {
-      throw new AppError("VALIDATION_FAILED", "Check the highlighted fields.", {
-        [`variants.${i}.name`]: "This size was changed elsewhere. Reload the page and try again.",
-      });
+      throw invalid({ [`variants.${i}.name`]: "This size was changed elsewhere. Reload the page and try again." });
     }
     kept.add(v.id);
   });
@@ -373,6 +371,30 @@ async function replaceVariants(db: Db, tenantId: string, itemId: string, variant
       );
     }
   }
+}
+
+/** Links exactly these live option groups to the item, in this order. */
+async function replaceGroupLinks(db: Db, tenantId: string, itemId: string, groupIds: string[]) {
+  if (groupIds.length > 0) {
+    // FOR SHARE: archiving one of these groups waits for this save, then removes the link.
+    const { rows } = await db.query<{ id: string }>(
+      `select id from app.modifier_groups where tenant_id = $1 and id = any($2) and archived_at is null for share`,
+      [tenantId, groupIds],
+    );
+    if (rows.length !== groupIds.length) {
+      throw invalid({ modifierGroupIds: "An option group was removed elsewhere. Reload the page and try again." });
+    }
+  }
+  await db.query(
+    `delete from app.item_modifier_groups where tenant_id = $1 and item_id = $2 and not (group_id = any($3))`,
+    [tenantId, itemId, groupIds],
+  );
+  await db.query(
+    `insert into app.item_modifier_groups (tenant_id, item_id, group_id, display_order)
+     select $1, $2, g.id, g.position * 10 from unnest($3::uuid[]) with ordinality as g(id, position)
+     on conflict (tenant_id, item_id, group_id) do update set display_order = excluded.display_order`,
+    [tenantId, itemId, groupIds],
+  );
 }
 
 /** The quick "sold out" switch: hides an item from ordering without unpublishing it (spec 4). */
