@@ -8,8 +8,9 @@ import type { DeploymentRouter } from "../deployments/router";
 import { AppError } from "../errors";
 import type { Site } from "../storefront/storefront";
 import type { Fulfillment } from "./pricing";
+import type { OrderStatus } from "./status";
 
-export type OrderStatus = "placed" | "accepted" | "preparing" | "ready" | "out_for_delivery" | "completed" | "rejected" | "cancelled";
+export type { OrderStatus };
 
 export type TrackedOrder = {
   orderNumber: number;

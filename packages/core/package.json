@@ -10,7 +10,8 @@
     "./money": "./src/money.ts",
     "./menu-rules": "./src/catalog/rules.ts",
     "./branding-theme": "./src/branding/theme.ts",
-    "./hours": "./src/branches/schedule.ts"
+    "./hours": "./src/branches/schedule.ts",
+    "./order-status": "./src/orders/status.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",

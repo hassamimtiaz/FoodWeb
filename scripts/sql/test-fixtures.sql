@@ -11,7 +11,8 @@
 -- Tenant D: Test Bakery  00000000-0000-4000-a000-00000000000d   PKR; still Setting up, ready to publish
 --           except for a phone number. Only the publish browser test uses it.
 -- Tenant E: Test Diner   00000000-0000-4000-a000-00000000000e   PKR; active and open all week,
---           with sizes and option groups. For checkout and order tests.
+--           with sizes and option groups, two branches (Main and Uptown) and its own staff
+--           (owner, cashier, kitchen, and a manager for Uptown only). For checkout and order tests.
 -- Every account ends in @example.test: the cleanup removes exactly those.
 
 -- ---------------------------------------------------------------------------
@@ -29,7 +30,11 @@ with u(id, email) as (values
   ('00000000-0000-4000-b000-000000000009'::uuid, 'nobody@example.test'),
   ('00000000-0000-4000-b000-000000000010'::uuid, 'owner.cafe@example.test'),
   ('00000000-0000-4000-b000-000000000011'::uuid, 'owner.bakery@example.test'),
-  ('00000000-0000-4000-b000-000000000012'::uuid, 'admin.bakery@example.test')
+  ('00000000-0000-4000-b000-000000000012'::uuid, 'admin.bakery@example.test'),
+  ('00000000-0000-4000-b000-000000000013'::uuid, 'owner.diner@example.test'),
+  ('00000000-0000-4000-b000-000000000014'::uuid, 'cashier.diner@example.test'),
+  ('00000000-0000-4000-b000-000000000015'::uuid, 'kitchen.diner@example.test'),
+  ('00000000-0000-4000-b000-000000000016'::uuid, 'manager.diner@example.test')
 ),
 inserted as (
   insert into auth.users (
@@ -87,13 +92,20 @@ insert into platform.tenant_memberships (tenant_id, identity_id, role, scope, st
   ('00000000-0000-4000-a000-00000000000a', '00000000-0000-4000-d000-000000000005', 'branch_manager', 'assigned', 'active'),
   ('00000000-0000-4000-a000-00000000000a', '00000000-0000-4000-d000-000000000006', 'cashier', 'assigned', 'active'),
   ('00000000-0000-4000-a000-00000000000a', '00000000-0000-4000-d000-000000000007', 'kitchen', 'assigned', 'active'),
-  ('00000000-0000-4000-a000-00000000000a', '00000000-0000-4000-d000-000000000008', 'admin', 'all', 'disabled');
+  ('00000000-0000-4000-a000-00000000000a', '00000000-0000-4000-d000-000000000008', 'admin', 'all', 'disabled'),
+  ('00000000-0000-4000-a000-00000000000e', '00000000-0000-4000-d000-000000000013', 'owner', 'all', 'active'),
+  ('00000000-0000-4000-a000-00000000000e', '00000000-0000-4000-d000-000000000014', 'cashier', 'all', 'active'),
+  ('00000000-0000-4000-a000-00000000000e', '00000000-0000-4000-d000-000000000015', 'kitchen', 'all', 'active'),
+  ('00000000-0000-4000-a000-00000000000e', '00000000-0000-4000-d000-000000000016', 'branch_manager', 'assigned', 'active');
 
 -- Branch A1 = Main, A2 = Riverside. The Riverside manager only sees A2.
 insert into platform.membership_branch_grants (tenant_id, identity_id, branch_id) values
   ('00000000-0000-4000-a000-00000000000a', '00000000-0000-4000-d000-000000000005', '00000000-0000-4000-e000-0000000000a2'),
   ('00000000-0000-4000-a000-00000000000a', '00000000-0000-4000-d000-000000000006', '00000000-0000-4000-e000-0000000000a1'),
-  ('00000000-0000-4000-a000-00000000000a', '00000000-0000-4000-d000-000000000007', '00000000-0000-4000-e000-0000000000a1');
+  ('00000000-0000-4000-a000-00000000000a', '00000000-0000-4000-d000-000000000007', '00000000-0000-4000-e000-0000000000a1'),
+  -- Test Diner: the manager only sees Uptown (E2). Branches are created further down, so this
+  -- grant refers to it by id only.
+  ('00000000-0000-4000-a000-00000000000e', '00000000-0000-4000-d000-000000000016', '00000000-0000-4000-e000-0000000000e2');
 
 -- ---------------------------------------------------------------------------
 -- Data plane
@@ -188,10 +200,12 @@ insert into app.branding (tenant_id, draft_json, draft_revision, published_json,
 -- Checkout browser tests order from it; the price-change test edits only Diner Shake.
 -- ---------------------------------------------------------------------------
 insert into app.branches (tenant_id, id, name, slug, address, pickup_enabled, delivery_enabled, delivery_fee_minor) values
-  ('00000000-0000-4000-a000-00000000000e', '00000000-0000-4000-e000-0000000000e1', 'Main', 'main', '9 Fake Avenue', true, true, 15000);
+  ('00000000-0000-4000-a000-00000000000e', '00000000-0000-4000-e000-0000000000e1', 'Main', 'main', '9 Fake Avenue', true, true, 15000),
+  ('00000000-0000-4000-a000-00000000000e', '00000000-0000-4000-e000-0000000000e2', 'Uptown', 'uptown', '12 Fake Road', true, true, 15000);
 insert into app.branch_hours (tenant_id, branch_id, weekday, opens_at, closes_at, closes_next_day)
-select '00000000-0000-4000-a000-00000000000e', '00000000-0000-4000-e000-0000000000e1', d, '00:00', '00:00', true
-from generate_series(1, 7) d;
+select '00000000-0000-4000-a000-00000000000e', b, d, '00:00', '00:00', true
+from generate_series(1, 7) d,
+     unnest(array['00000000-0000-4000-e000-0000000000e1', '00000000-0000-4000-e000-0000000000e2']::uuid[]) b;
 insert into app.categories (tenant_id, id, name, slug, published, sort_order) values
   ('00000000-0000-4000-a000-00000000000e', '00000000-0000-4000-f000-0000000000e1', 'Mains', 'mains', true, 10),
   ('00000000-0000-4000-a000-00000000000e', '00000000-0000-4000-f000-0000000000e2', 'Drinks', 'drinks', true, 20);

@@ -24,7 +24,7 @@ type AdminNavItem = Omit<ShellNavItem, "href" | "key"> & {
 const NAV: AdminNavItem[] = [
   { key: "launch", label: "Get ready to open", path: "/launch", permission: "branding.manage", icon: CheckIcon, onlyWhile: "onboarding" },
   { key: "dashboard", label: "Dashboard", path: null, permission: "order.read", icon: DashboardIcon },
-  { key: "orders", label: "Orders", path: null, permission: "order.read", icon: OrdersIcon },
+  { key: "orders", label: "Orders", path: "/orders", permission: "order.read", icon: OrdersIcon },
   { key: "menu", label: "Menu", path: "/menu", permission: "menu.read", icon: MenuBookIcon },
   { key: "branches", label: "Branches", path: "/branches", permission: "branch.manage", icon: StoreIcon },
   { key: "staff", label: "Staff", path: null, permission: "staff.manage", icon: UsersIcon },

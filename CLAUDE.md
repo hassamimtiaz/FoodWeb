@@ -52,8 +52,11 @@ duplicate protection, per-branch numbers, frozen item copies, cash payment row, 
 and outbox event; `orders/pricing.ts`, `orders/checkout.ts`; no tax, cash only, no delivery
 zones yet) and slice 2 (storefront cart kept in the browser, checkout page with live quotes,
 order tracking at `/order#<code>` refreshed every 20 seconds, `orders/tracking.ts`; checkout and
-order pages are no-store and no-referrer; in-memory rate limits per server for now). Next: the staff
-order screen (slice 3). Platform MFA is deferred
+order pages are no-store and no-referrer; in-memory rate limits per server for now) and slice 3
+(staff order queue and order page in the restaurant admin, refreshed every 10 seconds; status
+changes in `orders/staff.ts` with the rules in `orders/status.ts`: role per step, branch scope,
+expected version, history and outbox event; kitchen sees no customer contact or totals). Next:
+cash payments and the receipt (slice 4). Platform MFA is deferred
 by the project owner; it must be built before any production deployment (spec requires
 MFA for platform owners).
 Build one milestone at a time; isolation tests come
@@ -113,7 +116,7 @@ before more tenant features.
 Slug `foodweb`, PKR, Asia/Karachi. Menu: Anda Shami Burger, Shawarma, Shawarma Pocket,
 Shawarma Platter, Wrap, Fries (S/M/L), Chicken Strips (1/3/5 pc), Wings (6 pc), Loaded Fries
 with chicken; Add Ons, Dips and Drinks. Brand colors: mustard, black, white, orange.
-Test fixtures use fictional tenants ("Test Grill", "Test Pizza", "Test Cafe", empty menu, for status and menu-editing tests, and "Test Bakery", in Setting up, for the publish test, and "Test Diner", open around the clock, for ordering tests) with fake data only,
+Test fixtures use fictional tenants ("Test Grill", "Test Pizza", "Test Cafe", empty menu, for status and menu-editing tests, and "Test Bakery", in Setting up, for the publish test, and "Test Diner", open around the clock with Main and Uptown branches and its own staff, for ordering tests) with fake data only,
 never Food Web's real name or menu, so the real business can be onboarded locally.
 
 ## Git

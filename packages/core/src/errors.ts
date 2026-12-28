@@ -9,7 +9,8 @@ export type ErrorCode =
   | "VALIDATION_FAILED"
   | "IDEMPOTENCY_CONFLICT"
   | "QUOTE_CHANGED"
-  | "ORDERING_UNAVAILABLE";
+  | "ORDERING_UNAVAILABLE"
+  | "VERSION_CONFLICT";
 
 const STATUS: Record<ErrorCode, number> = {
   UNAUTHENTICATED: 401,
@@ -23,6 +24,8 @@ const STATUS: Record<ErrorCode, number> = {
   IDEMPOTENCY_CONFLICT: 409,
   QUOTE_CHANGED: 409,
   ORDERING_UNAVAILABLE: 409,
+  // Someone else changed the record since this screen loaded it (spec 11.5).
+  VERSION_CONFLICT: 409,
 };
 
 export class AppError extends Error {

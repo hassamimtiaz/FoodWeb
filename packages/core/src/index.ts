@@ -78,3 +78,7 @@ export {
   type CartInput, type CheckoutInput, type OrderingState, type PlacedOrder,
 } from "./orders/checkout";
 export { getOrderByTracking, type OrderStatus, type TrackedOrder } from "./orders/tracking";
+export {
+  changeOrderStatus, getStaffOrder, listOrders,
+  type OrderQueue, type StaffOrder, type StaffOrderSummary, type OrderStatusChangeInput,
+} from "./orders/staff";

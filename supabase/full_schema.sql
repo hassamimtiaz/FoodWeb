@@ -1,6 +1,6 @@
 -- GENERATED FILE, do not edit. Rebuild with: pnpm db:schema
 -- Complete schema for a NEW, EMPTY Supabase project. Existing databases: use pnpm db:push.
--- Includes migrations up to: 20270101000100_app_orders.sql
+-- Includes migrations up to: 20270102000100_app_order_status.sql
 
 -- >>> 20261221000100_platform_schema.sql
 
@@ -963,3 +963,16 @@ grant select, insert on app.order_idempotency_keys to app_runtime;
 grant update (order_id, response) on app.order_idempotency_keys to app_runtime;
 grant select, insert on app.order_tracking_tokens to app_runtime;
 grant select, insert on app.outbox_events to app_runtime;
+
+-- >>> 20270102000100_app_order_status.sql
+
+-- M4 slice 3 (ORD-003, spec 11.3 and 11.5): staff move orders through their statuses.
+--
+-- Status changes go through one core service that locks the order, checks the person's
+-- permission and branch, the allowed transition and the version the screen last saw, then
+-- appends history and an outbox event in the same transaction. The runtime login may change
+-- only these three columns; prices, customer details and snapshots stay as placed.
+--
+-- Adds a grant only. No table, column or row changes.
+
+grant update (status, version, updated_at) on app.orders to app_runtime;
