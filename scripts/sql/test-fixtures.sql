@@ -128,6 +128,15 @@ insert into app.modifier_options (tenant_id, id, group_id, name, price_delta_min
 insert into app.item_modifier_groups (tenant_id, item_id, group_id, display_order) values
   ('00000000-0000-4000-a000-00000000000b', '00000000-0000-4000-9000-0000000000b1', '00000000-0000-4000-9200-0000000000b1', 10);
 
+-- Hours: Test Pizza only (isolation tests). Weekdays 11:00-22:00, Friday late until 01:00, and
+-- one closure a year ahead. Test Grill and Test Cafe start with no hours (always closed).
+insert into app.branch_hours (tenant_id, branch_id, weekday, opens_at, closes_at, closes_next_day) values
+  ('00000000-0000-4000-a000-00000000000b', '00000000-0000-4000-e000-0000000000b1', 1, '11:00', '22:00', false),
+  ('00000000-0000-4000-a000-00000000000b', '00000000-0000-4000-e000-0000000000b1', 5, '11:00', '01:00', true);
+insert into app.branch_closures (tenant_id, branch_id, starts_at, ends_at, reason, created_by) values
+  ('00000000-0000-4000-a000-00000000000b', '00000000-0000-4000-e000-0000000000b1',
+   now() + interval '365 days', now() + interval '366 days', 'Fake holiday', '00000000-0000-4000-b000-000000000003');
+
 -- Branding: only Test Pizza has a stored (and published) theme, for the isolation tests. Test
 -- Grill and Test Cafe start from the defaults, as a business with no saved draft does.
 insert into app.branding (tenant_id, draft_json, draft_revision, published_json, published_revision, published_at,

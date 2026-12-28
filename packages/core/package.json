@@ -9,7 +9,8 @@
     "./tenancy": "./src/tenancy/index.ts",
     "./money": "./src/money.ts",
     "./menu-rules": "./src/catalog/rules.ts",
-    "./branding-theme": "./src/branding/theme.ts"
+    "./branding-theme": "./src/branding/theme.ts",
+    "./hours": "./src/branches/schedule.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",

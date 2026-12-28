@@ -53,6 +53,10 @@ export {
   getBranding, saveBrandingDraft, publishBranding, type AdminBranding, type BrandingDraftInput,
 } from "./branding/branding";
 export {
+  listBranches, getBranch, updateBranch, saveBranchHours, addClosure, removeClosure,
+  type AdminBranch, type AdminClosure, type BranchSettingsInput, type ClosureInput,
+} from "./branches/branches";
+export {
   getContactDetails, saveContactDetails, type ContactDetails, type ContactDetailsInput,
 } from "./business/contact";
 export { checkAndCleanImage, sniffImageType, MAX_UPLOAD_BYTES, MIN_SIDE, UPLOAD_TYPES, type UploadType } from "./media/image";

@@ -39,8 +39,10 @@ admin: categories, items and sizes in `packages/core/src/catalog/manage.ts`; sol
 switch, reorder, archive) and slice 2 (option groups such as dips and add-ons, with min/max
 choices, linked to items; `catalog/modifiers.ts`) and slice 3 (uploads and item photos;
 ADR-021) and slice 4 (branding: name, logo, colours, font and corners as a draft with
-publish, plus contact details; `branding/`, `business/contact.ts`). Next: branch hours, then
-the storefront and the publish checklist. Platform MFA is deferred
+publish, plus contact details; `branding/`, `business/contact.ts`) and slice 5 (branches:
+order methods, fees, ordering pause, weekly hours with overnight times, closures;
+`branches/`; open/closed logic in `branches/schedule.ts`). Next: the storefront and the
+publish checklist. Platform MFA is deferred
 by the project owner; it must be built before any production deployment (spec requires
 MFA for platform owners).
 Build one milestone at a time; isolation tests come

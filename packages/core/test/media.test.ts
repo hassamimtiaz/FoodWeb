@@ -137,7 +137,7 @@ describe("refused uploads", () => {
     await expect(start("image/jpeg", 5 * 1024 * 1024 + 1)).rejects.toMatchObject({ fields: { file: "The photo is larger than 5 MB." } });
   });
 
-  it("an upload link only works for its own file, type and time", async () => {
+  it("an upload link only works for its own file, type and time", { timeout: 15_000 }, async () => {
     const intent = await startUpload(deps, cafe, "menu", { contentType: "image/jpeg", byteSize: 1000 });
     const body = await photo();
     // Another key (here, another business's folder) with the same signature: refused.
@@ -147,7 +147,8 @@ describe("refused uploads", () => {
     expect((await put(intent.uploadUrl, body, "text/html")).ok).toBe(false);
     // An expired link: refused.
     const short = await storage.signUpload(`tenants/${CAFE}/uploads/expired-link-test`, "image/jpeg", 1);
-    await new Promise((r) => setTimeout(r, 2100));
+    // A wide margin: Storage runs in Docker, whose clock can drift a little from this machine's.
+    await new Promise((r) => setTimeout(r, 5000));
     expect([400, 403]).toContain((await put(short, body, "image/jpeg")).status); // storage answers 400 "expired"
     expect(await exists(`tenants/${CAFE}/uploads/expired-link-test`)).toBe(false);
   });

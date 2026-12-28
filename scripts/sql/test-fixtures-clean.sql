@@ -34,6 +34,8 @@ delete from app.menu_items where tenant_id in (select id from test_tenants);
 delete from app.branding where tenant_id in (select id from test_tenants);
 delete from app.media_assets where tenant_id in (select id from test_tenants);
 delete from app.categories where tenant_id in (select id from test_tenants);
+delete from app.branch_hours where tenant_id in (select id from test_tenants);
+delete from app.branch_closures where tenant_id in (select id from test_tenants);
 delete from app.branches where tenant_id in (select id from test_tenants);
 delete from app.business_settings where tenant_id in (select id from test_tenants);
 delete from app.tenants where id in (select id from test_tenants);

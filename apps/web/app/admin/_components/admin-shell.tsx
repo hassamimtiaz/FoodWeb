@@ -22,7 +22,7 @@ const NAV: AdminNavItem[] = [
   { key: "dashboard", label: "Dashboard", path: null, permission: "order.read", icon: DashboardIcon },
   { key: "orders", label: "Orders", path: null, permission: "order.read", icon: OrdersIcon },
   { key: "menu", label: "Menu", path: "/menu", permission: "menu.read", icon: MenuBookIcon },
-  { key: "branches", label: "Branches", path: null, permission: "branch.manage", icon: StoreIcon },
+  { key: "branches", label: "Branches", path: "/branches", permission: "branch.manage", icon: StoreIcon },
   { key: "staff", label: "Staff", path: null, permission: "staff.manage", icon: UsersIcon },
   { key: "settings", label: "Settings", path: "/settings/branding", permission: "branding.manage", icon: SettingsIcon },
 ];

@@ -59,7 +59,8 @@ describe("reads", () => {
 
   it("without tenant context nothing is visible", async () => {
     for (const table of ["tenants", "business_settings", "branches", "categories", "menu_items", "item_variants",
-                         "modifier_groups", "modifier_options", "item_modifier_groups", "media_assets", "branding"]) {
+                         "modifier_groups", "modifier_options", "item_modifier_groups", "media_assets", "branding",
+                         "branch_hours", "branch_closures"]) {
       const { rows } = await app.query(`select count(*)::int as n from app.${table}`);
       expect(rows[0].n, table).toBe(0);
     }
@@ -134,6 +135,29 @@ describe("writes", () => {
     await expect(asTenant(B, (db) => db.query("delete from app.branding"))).rejects.toThrow(/permission denied/);
     // Only the listed columns can change: not the tenant or the creation time.
     await expect(asTenant(B, (db) => db.query("update app.branding set created_at = now()"))).rejects.toThrow(/permission denied/);
+  });
+
+  it("hours and closures: each tenant sees only its own; A cannot add to, change or delete B's", async () => {
+    const B_BRANCH = "00000000-0000-4000-e000-0000000000b1";
+    for (const table of ["branch_hours", "branch_closures"]) {
+      const a = await asTenant(A, async (db) => (await db.query(`select tenant_id from app.${table} where tenant_id <> $1`, [A])).rows);
+      const b = await asTenant(B, async (db) => (await db.query(`select distinct tenant_id from app.${table}`)).rows);
+      expect(a, table).toEqual([]);
+      expect(b, table).toEqual([{ tenant_id: B }]);
+      // A's delete reaches none of B's rows.
+      const deleted = await asTenant(A, async (db) => (await db.query(`delete from app.${table} where branch_id = $1`, [B_BRANCH])).rowCount);
+      expect(deleted, table).toBe(0);
+    }
+    // A's own row on B's branch: the composite foreign key refuses it.
+    await expect(asTenant(A, (db) => db.query(
+      "insert into app.branch_hours (tenant_id, branch_id, weekday, opens_at, closes_at) values ($1, $2, 1, '09:00', '10:00')", [A, B_BRANCH],
+    ))).rejects.toThrow(/foreign key/);
+    await expect(asTenant(A, (db) => db.query(
+      "insert into app.branch_hours (tenant_id, branch_id, weekday, opens_at, closes_at) values ($1, $2, 1, '09:00', '10:00')", [B, B_BRANCH],
+    ))).rejects.toThrow(/row-level security/);
+    // Rows are replaced, never changed in place.
+    await expect(asTenant(B, (db) => db.query("update app.branch_hours set opens_at = '08:00'"))).rejects.toThrow(/permission denied/);
+    await expect(asTenant(B, (db) => db.query("update app.branch_closures set reason = 'x'"))).rejects.toThrow(/permission denied/);
   });
 
   it("sizes: each tenant sees only its own, and A cannot add a size to B's item", async () => {
