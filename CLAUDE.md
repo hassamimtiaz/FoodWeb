@@ -43,8 +43,9 @@ publish, plus contact details; `branding/`, `business/contact.ts`) and slice 5 (
 order methods, fees, ordering pause, weekly hours with overnight times, closures;
 `branches/`; open/closed logic in `branches/schedule.ts`) and slice 6 (public storefront on
 the restaurant's own host, read-only menu with published branding, images through
-`/media/<id>`, staff preview with the draft branding; `storefront/`). Next: the publish
-checklist that moves a business from Setting up to Active. Platform MFA is deferred
+`/media/<id>`, staff preview with the draft branding; `storefront/`) and slice 7 (publish
+checklist worked out from current data, and owner-only publishing from Setting up to Active,
+audited as `tenant.publish`; `business/publish.ts`). Next: custom domains, then M4 ordering. Platform MFA is deferred
 by the project owner; it must be built before any production deployment (spec requires
 MFA for platform owners).
 Build one milestone at a time; isolation tests come
@@ -104,7 +105,7 @@ before more tenant features.
 Slug `foodweb`, PKR, Asia/Karachi. Menu: Anda Shami Burger, Shawarma, Shawarma Pocket,
 Shawarma Platter, Wrap, Fries (S/M/L), Chicken Strips (1/3/5 pc), Wings (6 pc), Loaded Fries
 with chicken; Add Ons, Dips and Drinks. Brand colors: mustard, black, white, orange.
-Test fixtures use fictional tenants ("Test Grill", "Test Pizza", and "Test Cafe", empty menu, for status and menu-editing tests) with fake data only,
+Test fixtures use fictional tenants ("Test Grill", "Test Pizza", "Test Cafe", empty menu, for status and menu-editing tests, and "Test Bakery", in Setting up, for the publish test) with fake data only,
 never Food Web's real name or menu, so the real business can be onboarded locally.
 
 ## Git

@@ -1,4 +1,4 @@
--- TEST FIXTURES, LOCAL ONLY (spec 18.4). Three fictional businesses, fake data only.
+-- TEST FIXTURES, LOCAL ONLY (spec 18.4). Four fictional businesses, fake data only.
 -- Loaded by scripts/test-fixtures.mjs before a test run and removed after it
 -- (test-fixtures-clean.sql), so they never mix with businesses you onboard yourself.
 -- Never run against a hosted project. Every user's password: password123.
@@ -8,6 +8,8 @@
 -- Tenant C: Test Cafe    00000000-0000-4000-a000-00000000000c   PKR; starts with an empty menu. For
 --           status tests (suspend/resume) and menu-editing tests, so they never disturb A
 --           and B, which other tests read at the same time.
+-- Tenant D: Test Bakery  00000000-0000-4000-a000-00000000000d   PKR; still Setting up, ready to publish
+--           except for a phone number. Only the publish browser test uses it.
 -- Every account ends in @example.test: the cleanup removes exactly those.
 
 -- ---------------------------------------------------------------------------
@@ -23,7 +25,9 @@ with u(id, email) as (values
   ('00000000-0000-4000-b000-000000000007'::uuid, 'kitchen.grill@example.test'),
   ('00000000-0000-4000-b000-000000000008'::uuid, 'disabled@example.test'),
   ('00000000-0000-4000-b000-000000000009'::uuid, 'nobody@example.test'),
-  ('00000000-0000-4000-b000-000000000010'::uuid, 'owner.cafe@example.test')
+  ('00000000-0000-4000-b000-000000000010'::uuid, 'owner.cafe@example.test'),
+  ('00000000-0000-4000-b000-000000000011'::uuid, 'owner.bakery@example.test'),
+  ('00000000-0000-4000-b000-000000000012'::uuid, 'admin.bakery@example.test')
 ),
 inserted as (
   insert into auth.users (
@@ -59,17 +63,21 @@ values ('00000000-0000-4000-d000-000000000001', 'owner');
 insert into platform.tenants (id, name, slug, deployment_id, status, created_by) values
   ('00000000-0000-4000-a000-00000000000a', 'Test Grill', 'testgrill', '00000000-0000-4000-c000-000000000001', 'active', '00000000-0000-4000-d000-000000000001'),
   ('00000000-0000-4000-a000-00000000000b', 'Test Pizza', 'testpizza', '00000000-0000-4000-c000-000000000001', 'active', '00000000-0000-4000-d000-000000000001'),
-  ('00000000-0000-4000-a000-00000000000c', 'Test Cafe', 'testcafe', '00000000-0000-4000-c000-000000000001', 'active', '00000000-0000-4000-d000-000000000001');
+  ('00000000-0000-4000-a000-00000000000c', 'Test Cafe', 'testcafe', '00000000-0000-4000-c000-000000000001', 'active', '00000000-0000-4000-d000-000000000001'),
+  ('00000000-0000-4000-a000-00000000000d', 'Test Bakery', 'testbakery', '00000000-0000-4000-c000-000000000001', 'onboarding', '00000000-0000-4000-d000-000000000001');
 
 insert into platform.tenant_domains (tenant_id, hostname, type, status, tls_ready, is_primary, verified_at) values
   ('00000000-0000-4000-a000-00000000000a', 'testgrill.localhost', 'platform_subdomain', 'active', true, true, now()),
   ('00000000-0000-4000-a000-00000000000b', 'testpizza.localhost', 'platform_subdomain', 'active', true, true, now()),
-  ('00000000-0000-4000-a000-00000000000c', 'testcafe.localhost', 'platform_subdomain', 'active', true, true, now());
+  ('00000000-0000-4000-a000-00000000000c', 'testcafe.localhost', 'platform_subdomain', 'active', true, true, now()),
+  ('00000000-0000-4000-a000-00000000000d', 'testbakery.localhost', 'platform_subdomain', 'active', true, true, now());
 
 insert into platform.tenant_memberships (tenant_id, identity_id, role, scope, status) values
   ('00000000-0000-4000-a000-00000000000a', '00000000-0000-4000-d000-000000000002', 'owner', 'all', 'active'),
   ('00000000-0000-4000-a000-00000000000b', '00000000-0000-4000-d000-000000000003', 'owner', 'all', 'active'),
   ('00000000-0000-4000-a000-00000000000c', '00000000-0000-4000-d000-000000000010', 'owner', 'all', 'active'),
+  ('00000000-0000-4000-a000-00000000000d', '00000000-0000-4000-d000-000000000011', 'owner', 'all', 'active'),
+  ('00000000-0000-4000-a000-00000000000d', '00000000-0000-4000-d000-000000000012', 'admin', 'all', 'active'),
   ('00000000-0000-4000-a000-00000000000a', '00000000-0000-4000-d000-000000000004', 'admin', 'all', 'active'),
   ('00000000-0000-4000-a000-00000000000b', '00000000-0000-4000-d000-000000000004', 'admin', 'all', 'active'),
   ('00000000-0000-4000-a000-00000000000a', '00000000-0000-4000-d000-000000000005', 'branch_manager', 'assigned', 'active'),
@@ -89,12 +97,14 @@ insert into platform.membership_branch_grants (tenant_id, identity_id, branch_id
 insert into app.tenants (id) values
   ('00000000-0000-4000-a000-00000000000a'),
   ('00000000-0000-4000-a000-00000000000b'),
-  ('00000000-0000-4000-a000-00000000000c');
+  ('00000000-0000-4000-a000-00000000000c'),
+  ('00000000-0000-4000-a000-00000000000d');
 
 insert into app.business_settings (tenant_id, currency, timezone) values
   ('00000000-0000-4000-a000-00000000000a', 'PKR', 'Asia/Karachi'),
   ('00000000-0000-4000-a000-00000000000b', 'USD', 'America/New_York'),
-  ('00000000-0000-4000-a000-00000000000c', 'PKR', 'Asia/Karachi');
+  ('00000000-0000-4000-a000-00000000000c', 'PKR', 'Asia/Karachi'),
+  ('00000000-0000-4000-a000-00000000000d', 'PKR', 'Asia/Karachi');
 
 insert into app.branches (tenant_id, id, name, slug) values
   ('00000000-0000-4000-a000-00000000000a', '00000000-0000-4000-e000-0000000000a1', 'Main', 'main'),
@@ -146,3 +156,22 @@ insert into app.branding (tenant_id, draft_json, draft_revision, published_json,
    1,
    '{"schemaVersion":1,"brandName":"Test Pizza","tagline":"Fake slices","template":"modern","primaryColor":"#B91C1C","secondaryColor":"#111111","backgroundColor":"#FFFFFF","font":"lora","radius":"small"}',
    1, now(), '00000000-0000-4000-b000-000000000003', '00000000-0000-4000-b000-000000000003');
+
+-- ---------------------------------------------------------------------------
+-- Test Bakery: ready to publish except for a phone number (publish browser test only).
+-- ---------------------------------------------------------------------------
+insert into app.branches (tenant_id, id, name, slug, address, pickup_enabled) values
+  ('00000000-0000-4000-a000-00000000000d', '00000000-0000-4000-e000-0000000000d1', 'Main', 'main', '1 Fake Lane', true);
+insert into app.branch_hours (tenant_id, branch_id, weekday, opens_at, closes_at, closes_next_day) values
+  ('00000000-0000-4000-a000-00000000000d', '00000000-0000-4000-e000-0000000000d1', 2, '08:00', '18:00', false);
+insert into app.categories (tenant_id, id, name, slug, published, sort_order) values
+  ('00000000-0000-4000-a000-00000000000d', '00000000-0000-4000-f000-0000000000d1', 'Breads', 'breads', true, 10);
+insert into app.menu_items (tenant_id, id, category_id, name, slug, base_price_minor, published, sort_order) values
+  ('00000000-0000-4000-a000-00000000000d', '00000000-0000-4000-9000-0000000000d1', '00000000-0000-4000-f000-0000000000d1', 'Fake Loaf', 'fake-loaf', 25000, true, 10);
+insert into app.branding (tenant_id, draft_json, draft_revision, published_json, published_revision, published_at,
+                          published_by, updated_by) values
+  ('00000000-0000-4000-a000-00000000000d',
+   '{"schemaVersion":1,"brandName":"Test Bakery","tagline":"","template":"modern","primaryColor":"#B45309","secondaryColor":"#111111","backgroundColor":"#FFFFFF","font":"inter","radius":"small"}',
+   1,
+   '{"schemaVersion":1,"brandName":"Test Bakery","tagline":"","template":"modern","primaryColor":"#B45309","secondaryColor":"#111111","backgroundColor":"#FFFFFF","font":"inter","radius":"small"}',
+   1, now(), '00000000-0000-4000-b000-000000000011', '00000000-0000-4000-b000-000000000011');

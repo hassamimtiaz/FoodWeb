@@ -5,7 +5,7 @@
 -- What counts as test data:
 --   identities  email ends in @example.test, a foreign issuer, or no local Auth user
 --               behind it (tests record some identities directly, without signing in)
---   businesses  the three fixture businesses, and any business created by a test identity
+--   businesses  the four fixture businesses, and any business created by a test identity
 --   auth users  email ends in @example.test
 -- Runs as postgres in the local container (bypasses RLS; the runtime roles can't delete).
 
@@ -22,7 +22,7 @@ create temp table test_tenants on commit drop as
 select t.id
 from platform.tenants t
 where t.id in ('00000000-0000-4000-a000-00000000000a', '00000000-0000-4000-a000-00000000000b',
-               '00000000-0000-4000-a000-00000000000c')
+               '00000000-0000-4000-a000-00000000000c', '00000000-0000-4000-a000-00000000000d')
    or t.created_by in (select id from test_identities);
 
 -- Data plane, children first.

@@ -1,24 +1,28 @@
 import type { ReactNode } from "react";
+import Link from "next/link";
 import type { Permission, TenantContext } from "@repo/core";
 import { AppShell, type ShellNavItem } from "@/components/shell/app-shell";
 import {
-  Alert, DashboardIcon, MenuBookIcon, OrdersIcon, SettingsIcon, StoreIcon, UsersIcon,
+  Alert, CheckIcon, DashboardIcon, MenuBookIcon, OrdersIcon, SettingsIcon, StoreIcon, UsersIcon,
 } from "@/components/ui";
 import { serverEnv } from "@/lib/server/env";
 import { getPrincipal } from "@/lib/server/session";
 import { roleLabel } from "./labels";
 
-export type NavKey = "dashboard" | "orders" | "menu" | "branches" | "staff" | "settings";
+export type NavKey = "launch" | "dashboard" | "orders" | "menu" | "branches" | "staff" | "settings";
 
 type AdminNavItem = Omit<ShellNavItem, "href" | "key"> & {
   key: NavKey;
   /** Path under /t/[tenantId]; null until the page exists. */
   path: string | null;
   permission: Permission;
+  /** Shown only while the business is in this status. */
+  onlyWhile?: TenantContext["tenantStatus"];
 };
 
 // Navigation follows permissions (spec 13.2). Pages still check access on the server.
 const NAV: AdminNavItem[] = [
+  { key: "launch", label: "Get ready to open", path: "/launch", permission: "branding.manage", icon: CheckIcon, onlyWhile: "onboarding" },
   { key: "dashboard", label: "Dashboard", path: null, permission: "order.read", icon: DashboardIcon },
   { key: "orders", label: "Orders", path: null, permission: "order.read", icon: OrdersIcon },
   { key: "menu", label: "Menu", path: "/menu", permission: "menu.read", icon: MenuBookIcon },
@@ -36,7 +40,7 @@ const STATUS_NOTICE: Partial<Record<TenantContext["tenantStatus"], { tone: "warn
 export async function AdminShell({ ctx, active, children }: { ctx: TenantContext; active: NavKey; children: ReactNode }) {
   const principal = await getPrincipal();
   const notice = STATUS_NOTICE[ctx.tenantStatus];
-  const nav: ShellNavItem[] = NAV.filter((i) => ctx.permissions.has(i.permission)).map((i) => ({
+  const nav: ShellNavItem[] = NAV.filter((i) => ctx.permissions.has(i.permission) && (!i.onlyWhile || i.onlyWhile === ctx.tenantStatus)).map((i) => ({
     key: i.key,
     label: i.label,
     icon: i.icon,
@@ -58,7 +62,14 @@ export async function AdminShell({ ctx, active, children }: { ctx: TenantContext
       nav={nav}
       active={active}
       user={{ email: principal?.email ?? "Signed in", subtitle: roleLabel(ctx.role) }}
-      notice={notice && <Alert tone={notice.tone} title={notice.title}>{notice.body}</Alert>}
+      notice={notice && (
+        <Alert tone={notice.tone} title={notice.title}>
+          {notice.body}
+          {ctx.tenantStatus === "onboarding" && ctx.permissions.has("branding.manage") && active !== "launch" && (
+            <> <Link href={`/t/${ctx.tenantId}/launch`} className="font-medium underline underline-offset-2">See what&apos;s left to do</Link></>
+          )}
+        </Alert>
+      )}
     >
       {children}
     </AppShell>
