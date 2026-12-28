@@ -1,5 +1,6 @@
 import type pg from "pg";
 import { z } from "zod";
+import { defaultTheme } from "../branding/theme";
 import { SUPPORTED_CURRENCIES, isValidTimeZone } from "../business/settings";
 import { tenantTransaction } from "../db";
 import type { DeploymentRouter } from "../deployments/router";
@@ -167,6 +168,8 @@ type JobRow = {
   id: string;
   tenant_id: string;
   slug: string;
+  name: string;
+  created_by: string;
   deployment_id: string;
   input: { currency: string; timezone: string };
   completed_steps: Record<string, string>;
@@ -190,6 +193,12 @@ const STEPS: Record<ProvisioningStep, (c: StepContext) => Promise<void>> = {
         `insert into app.branches (tenant_id, name, slug) values ($1, 'Main', 'main')
          on conflict (tenant_id, slug) do nothing`,
         [job.tenant_id],
+      );
+      // Spec 8.1 "theme draft": a default draft named after the business, never published here.
+      await db.query(
+        `insert into app.branding (tenant_id, draft_json, updated_by) values ($1, $2, $3)
+         on conflict (tenant_id) do nothing`,
+        [job.tenant_id, JSON.stringify(defaultTheme(job.name)), job.created_by],
       );
     });
   },
@@ -216,14 +225,15 @@ const STEPS: Record<ProvisioningStep, (c: StepContext) => Promise<void>> = {
   async health_check({ deps, job }) {
     const pool = deps.router.poolFor({ deploymentId: job.deployment_id });
     const ok = await tenantTransaction(pool, { tenantId: job.tenant_id }, async (db) => {
-      const { rows } = await db.query<{ tenant: number; settings: number; branches: number }>(
+      const { rows } = await db.query<{ tenant: number; settings: number; branches: number; branding: number }>(
         `select (select count(*)::int from app.tenants where id = $1) as tenant,
                 (select count(*)::int from app.business_settings where tenant_id = $1) as settings,
-                (select count(*)::int from app.branches where tenant_id = $1) as branches`,
+                (select count(*)::int from app.branches where tenant_id = $1) as branches,
+                (select count(*)::int from app.branding where tenant_id = $1) as branding`,
         [job.tenant_id],
       );
       const r = rows[0]!;
-      return r.tenant === 1 && r.settings === 1 && r.branches >= 1;
+      return r.tenant === 1 && r.settings === 1 && r.branches >= 1 && r.branding === 1;
     });
     if (!ok) throw new AppError("TENANT_UNAVAILABLE", "The business's data isn't complete. Retry setup.");
   },
@@ -250,7 +260,7 @@ function redact(error: unknown, step: ProvisioningStep): string {
 /** Runs every unfinished step in order. Returns the final job state; never throws for a step failure. */
 async function runProvisioning(deps: OnboardingDeps, jobId: string, actorId: string): Promise<"succeeded" | "failed"> {
   const { rows } = await deps.platform.query<JobRow>(
-    `select j.id, j.tenant_id, t.slug, t.deployment_id, j.input, j.completed_steps, j.attempt
+    `select j.id, j.tenant_id, t.slug, t.name, j.created_by, t.deployment_id, j.input, j.completed_steps, j.attempt
        from platform.provisioning_jobs j join platform.tenants t on t.id = j.tenant_id
       where j.id = $1`,
     [jobId],

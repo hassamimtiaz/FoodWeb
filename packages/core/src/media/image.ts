@@ -8,7 +8,8 @@ export const MAX_UPLOAD_BYTES = 5 * 1024 * 1024;
 export const UPLOAD_TYPES = ["image/jpeg", "image/png", "image/webp"] as const;
 export type UploadType = (typeof UPLOAD_TYPES)[number];
 
-const MIN_SIDE = 200;
+/** Smallest accepted side: menu photos need detail; logos are often small. */
+export const MIN_SIDE = { photo: 200, logo: 64 } as const;
 const MAX_SIDE = 6000;
 const OUTPUT_SIDE = 1600;
 
@@ -25,7 +26,7 @@ export function sniffImageType(bytes: Buffer): UploadType | null {
   return null;
 }
 
-export async function checkAndCleanImage(bytes: Buffer): Promise<ImageCheck> {
+export async function checkAndCleanImage(bytes: Buffer, minSide: number = MIN_SIDE.photo): Promise<ImageCheck> {
   if (bytes.length > MAX_UPLOAD_BYTES) return { ok: false, reason: "The photo is larger than 5 MB." };
   if (!sniffImageType(bytes)) return { ok: false, reason: "Use a JPEG, PNG or WebP photo." };
 
@@ -39,7 +40,7 @@ export async function checkAndCleanImage(bytes: Buffer): Promise<ImageCheck> {
   }
   if (!width || !height) return { ok: false, reason: "This photo couldn't be read. Try saving it again as JPEG or PNG." };
   if (width > MAX_SIDE || height > MAX_SIDE) return { ok: false, reason: `Use a photo at most ${MAX_SIDE} pixels on each side.` };
-  if (width < MIN_SIDE || height < MIN_SIDE) return { ok: false, reason: `Use a photo at least ${MIN_SIDE} × ${MIN_SIDE} pixels.` };
+  if (width < minSide || height < minSide) return { ok: false, reason: `Use a photo at least ${minSide} × ${minSide} pixels.` };
 
   try {
     // rotate() applies the camera's orientation; re-encoding drops all metadata by default.

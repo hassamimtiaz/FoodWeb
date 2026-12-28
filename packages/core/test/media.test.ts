@@ -39,9 +39,10 @@ beforeAll(async () => {
   ({ id: category } = await createCategory(deps.router, cafe, { name: "Photo Tests", published: true }));
 });
 afterAll(async () => {
-  // Remove every object the tests left under the test businesses (rows go with the fixtures).
+  // Remove every menu object the tests left under the test businesses (rows go with the
+  // fixtures). Logos belong to the branding tests, which may still be running.
   const { rows } = await owner.query(
-    `select upload_key, storage_key from app.media_assets where tenant_id = any($1)`, [[CAFE, GRILL]],
+    `select upload_key, storage_key from app.media_assets where tenant_id = any($1) and purpose = 'menu'`, [[CAFE, GRILL]],
   );
   await Promise.all(rows.flatMap((r) => [r.upload_key, r.storage_key]).filter(Boolean).map((k) => storage.remove(k).catch(() => undefined)));
   await Promise.all([platform.end(), app.end(), owner.end()]);

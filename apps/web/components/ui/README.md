@@ -60,7 +60,8 @@ focus returns to the button that opened it. Use it for confirmations of sensitiv
 ## Forms
 
 `Field`, `SelectField`, `TextAreaField` and `CheckboxField` wrap native controls in their
-label, so they need no ids. Pass `error` to show a message and mark the control invalid.
+label, so they need no ids. `ColorField` is a hex text box with the browser's colour picker
+beside it (outside the label, so the text box's name is just the label). Pass `error` to show a message and mark the control invalid.
 A form whose `<select>` is controlled must not use `<form action>`: React resets the form
 after the action and the select shows a different option than its state. Submit with
 `onSubmit` and `startTransition` instead (see the menu item form).
@@ -76,4 +77,6 @@ follows OS changes in system mode.
 Restaurant storefronts (later milestones) use the same semantic token names, filled from
 the tenant's published branding (spec 7.4) on the storefront's root element, with contrast
 validated when branding is saved. Admin components then render in the restaurant's colors
-without changes.
+without changes. `themeTokens()` in `@repo/core/branding-theme` builds those tokens from a
+validated theme; the branding preview in Settings already uses it. Brand colours arrive as
+data, never as literals in code, so the colour lint still applies.

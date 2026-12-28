@@ -7,7 +7,7 @@ export { Card, CardHeader, cardStyles } from "./card";
 export { cn } from "./cn";
 export { Dialog } from "./dialog";
 export { EmptyState } from "./empty-state";
-export { CheckboxField, Field, SelectField, TextAreaField, inputStyles, selectStyles } from "./field";
+export { CheckboxField, ColorField, Field, SelectField, TextAreaField, inputStyles, selectStyles } from "./field";
 export * from "./icons";
 export { PageHeader } from "./page-header";
 export { ProductMark } from "./product-mark";

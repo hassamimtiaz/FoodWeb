@@ -39,6 +39,7 @@ async function dataPlaneCounts(tenantId: string) {
     tenants: await count("select count(*)::int as n from app.tenants where id = $1", [tenantId]),
     settings: await count("select count(*)::int as n from app.business_settings where tenant_id = $1", [tenantId]),
     branches: await count("select count(*)::int as n from app.branches where tenant_id = $1", [tenantId]),
+    branding: await count("select count(*)::int as n from app.branding where tenant_id = $1", [tenantId]),
   };
 }
 
@@ -55,7 +56,11 @@ describe("createBusiness", () => {
       "select hostname, status, is_primary from platform.tenant_domains where tenant_id = $1", [result.tenantId]);
     expect(domains).toEqual([{ hostname: `${slug}.localhost`, status: "active", is_primary: true }]);
 
-    expect(await dataPlaneCounts(result.tenantId)).toEqual({ tenants: 1, settings: 1, branches: 1 });
+    expect(await dataPlaneCounts(result.tenantId)).toEqual({ tenants: 1, settings: 1, branches: 1, branding: 1 });
+    // A default branding draft named after the business; nothing published.
+    const { rows: [branding] } = await owner.query(
+      "select draft_json->>'brandName' as name, draft_revision, published_json from app.branding where tenant_id = $1", [result.tenantId]);
+    expect(branding).toEqual({ name: "Onboarding Test", draft_revision: 1, published_json: null });
     const { rows: [settings] } = await owner.query(
       "select currency, timezone, public_enabled from app.business_settings where tenant_id = $1", [result.tenantId]);
     expect(settings).toEqual({ currency: "PKR", timezone: "Asia/Karachi", public_enabled: false });
@@ -134,7 +139,7 @@ describe("failure and retry", () => {
     const after = await getTenantForPlatform(platform, op, failed.tenantId);
     expect(after).toMatchObject({ status: "onboarding", primaryHost: `${slug}.localhost`, pendingOwnerEmail: "new.owner@example.test" });
     expect(after.job).toMatchObject({ state: "succeeded", attempt: 2, error: null, retryable: false });
-    expect(await dataPlaneCounts(failed.tenantId)).toEqual({ tenants: 1, settings: 1, branches: 1 });
+    expect(await dataPlaneCounts(failed.tenantId)).toEqual({ tenants: 1, settings: 1, branches: 1, branding: 1 });
   });
 
   it("never shows database internals in the error", async () => {
@@ -150,7 +155,7 @@ describe("failure and retry", () => {
     const results = await Promise.allSettled([retryProvisioning(deps, op, failed.jobId), retryProvisioning(deps, op, failed.jobId)]);
     expect(results.filter((r) => r.status === "fulfilled")).toHaveLength(1);
     expect(results.find((r) => r.status === "rejected")).toMatchObject({ reason: { code: "VALIDATION_FAILED" } });
-    expect(await dataPlaneCounts(failed.tenantId)).toEqual({ tenants: 1, settings: 1, branches: 1 });
+    expect(await dataPlaneCounts(failed.tenantId)).toEqual({ tenants: 1, settings: 1, branches: 1, branding: 1 });
   });
 
   it("refuses to retry a finished job, an unknown job, or for a non-owner", async () => {

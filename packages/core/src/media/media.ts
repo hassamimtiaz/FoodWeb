@@ -8,7 +8,7 @@ import type { DeploymentRouter } from "../deployments/router";
 import { AppError } from "../errors";
 import { requirePermission, type TenantContext } from "../identity/access";
 import type { Permission } from "../identity/permissions";
-import { checkAndCleanImage, MAX_UPLOAD_BYTES, UPLOAD_TYPES, type UploadType } from "./image";
+import { checkAndCleanImage, MAX_UPLOAD_BYTES, MIN_SIDE, UPLOAD_TYPES, type UploadType } from "./image";
 import type { MediaStorage } from "./storage";
 
 export type MediaDeps = { router: DeploymentRouter; storage: MediaStorage };
@@ -21,6 +21,7 @@ const UPLOAD_TTL_SECONDS = 120;
 export const VIEW_TTL_SECONDS = 600;
 
 const PERMISSION: Record<MediaPurpose, Permission> = { menu: "menu.manage", branding: "branding.manage" };
+const MIN_SIDE_FOR: Record<MediaPurpose, number> = { menu: MIN_SIDE.photo, branding: MIN_SIDE.logo };
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const notFound = () => new AppError("NOT_FOUND", "Upload not found.");
 const refused = (message: string) => new AppError("VALIDATION_FAILED", message, { file: message });
@@ -72,7 +73,7 @@ export async function finishUpload(deps: MediaDeps, ctx: TenantContext, assetId:
 
   const original = await deps.storage.read(row.upload_key, MAX_UPLOAD_BYTES);
   if (!original) return reject(deps, ctx, assetId, row.upload_key, "The photo didn't arrive or is larger than 5 MB. Try again.");
-  const checked = await checkAndCleanImage(original);
+  const checked = await checkAndCleanImage(original, MIN_SIDE_FOR[row.purpose as MediaPurpose]);
   if (!checked.ok) return reject(deps, ctx, assetId, row.upload_key, checked.reason);
 
   const { image } = checked;

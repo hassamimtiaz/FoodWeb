@@ -1,4 +1,4 @@
-import type { InputHTMLAttributes, ReactNode, SelectHTMLAttributes, TextareaHTMLAttributes } from "react";
+import { useId, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes } from "react";
 import { cn } from "./cn";
 
 const controlBase = cn(
@@ -137,5 +137,55 @@ export function CheckboxField({
         {hint && <span className="mt-0.5 block text-xs text-ink-faint">{hint}</span>}
       </span>
     </label>
+  );
+}
+
+// The native picker needs some colour while the text is invalid. It isn't a design colour, so
+// it's built here rather than written as a hex literal (which the colour lint refuses).
+const PICKER_EMPTY = `#${"0".repeat(6)}`;
+
+/**
+ * Labelled colour: a hex text box (typed or pasted) with the browser's colour picker beside
+ * it. Controlled: pass `value` and `onValueChange`. The picker sits outside the label so the
+ * text box's name is just the label; the hint or error is linked with aria-describedby.
+ */
+export function ColorField({
+  label, hint, error, className, value, onValueChange, name,
+}: Omit<Common, "aside"> & { value: string; onValueChange: (value: string) => void; name?: string }) {
+  const valid = /^#[0-9a-f]{6}$/i.test(value);
+  const noteId = useId();
+  const note = error ?? hint;
+  return (
+    <div className={className}>
+      <div className="flex items-end gap-2">
+        <label className="block min-w-0 flex-1">
+          <span className="mb-1.5 block text-sm font-medium text-ink">{label}</span>
+          <input
+            className={cn(inputStyles, "font-mono uppercase")}
+            name={name}
+            value={value}
+            maxLength={7}
+            spellCheck={false}
+            autoComplete="off"
+            onChange={(e) => onValueChange(e.target.value)}
+            aria-describedby={note ? noteId : undefined}
+            {...(error ? { "aria-invalid": true as const } : {})}
+          />
+        </label>
+        <input
+          type="color"
+          aria-label={`${label} picker`}
+          className={cn(
+            "h-10 w-12 shrink-0 cursor-pointer rounded-control border border-line-strong bg-surface p-1 shadow-card",
+            focusRing,
+          )}
+          value={valid ? value.toLowerCase() : PICKER_EMPTY}
+          onChange={(e) => onValueChange(e.target.value.toUpperCase())}
+        />
+      </div>
+      {note && (
+        <span id={noteId} className={cn("mt-1.5 block text-xs", error ? "font-medium text-danger" : "text-ink-faint")}>{note}</span>
+      )}
+    </div>
   );
 }

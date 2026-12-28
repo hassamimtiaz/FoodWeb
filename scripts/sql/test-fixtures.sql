@@ -127,3 +127,13 @@ insert into app.modifier_options (tenant_id, id, group_id, name, price_delta_min
   ('00000000-0000-4000-a000-00000000000b', '00000000-0000-4000-9300-0000000000b2', '00000000-0000-4000-9200-0000000000b1', 'Mushrooms', 150, 20);
 insert into app.item_modifier_groups (tenant_id, item_id, group_id, display_order) values
   ('00000000-0000-4000-a000-00000000000b', '00000000-0000-4000-9000-0000000000b1', '00000000-0000-4000-9200-0000000000b1', 10);
+
+-- Branding: only Test Pizza has a stored (and published) theme, for the isolation tests. Test
+-- Grill and Test Cafe start from the defaults, as a business with no saved draft does.
+insert into app.branding (tenant_id, draft_json, draft_revision, published_json, published_revision, published_at,
+                          published_by, updated_by) values
+  ('00000000-0000-4000-a000-00000000000b',
+   '{"schemaVersion":1,"brandName":"Test Pizza","tagline":"Fake slices","template":"modern","primaryColor":"#B91C1C","secondaryColor":"#111111","backgroundColor":"#FFFFFF","font":"lora","radius":"small"}',
+   1,
+   '{"schemaVersion":1,"brandName":"Test Pizza","tagline":"Fake slices","template":"modern","primaryColor":"#B91C1C","secondaryColor":"#111111","backgroundColor":"#FFFFFF","font":"lora","radius":"small"}',
+   1, now(), '00000000-0000-4000-b000-000000000003', '00000000-0000-4000-b000-000000000003');

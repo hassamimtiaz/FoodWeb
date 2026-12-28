@@ -1,6 +1,6 @@
 import sharp from "sharp";
 import { describe, expect, it } from "vitest";
-import { checkAndCleanImage, sniffImageType } from "./image";
+import { checkAndCleanImage, MIN_SIDE, sniffImageType } from "./image";
 
 const make = (width: number, height: number, format: "png" | "jpeg" | "webp" = "png") =>
   sharp({ create: { width, height, channels: 3, background: { r: 240, g: 140, b: 20 } } })[format]().toBuffer();
@@ -58,5 +58,19 @@ describe("checkAndCleanImage", () => {
   it("refuses files over 5 MB before decoding them", async () => {
     const huge = Buffer.concat([await make(400, 400), Buffer.alloc(5 * 1024 * 1024)]);
     expect(await checkAndCleanImage(huge)).toEqual({ ok: false, reason: "The photo is larger than 5 MB." });
+  });
+
+  it("lets logos be smaller than menu photos", async () => {
+    const small = await make(120, 64);
+    expect(await checkAndCleanImage(small)).toEqual({ ok: false, reason: "Use a photo at least 200 × 200 pixels." });
+    const logo = await checkAndCleanImage(small, MIN_SIDE.logo);
+    expect(logo.ok && [logo.image.width, logo.image.height]).toEqual([120, 64]);
+    expect(await checkAndCleanImage(await make(120, 63), MIN_SIDE.logo)).toEqual({ ok: false, reason: "Use a photo at least 64 × 64 pixels." });
+  });
+
+  it("keeps transparency, so logos stay see-through", async () => {
+    const clear = await sharp({ create: { width: 100, height: 100, channels: 4, background: { r: 0, g: 0, b: 0, alpha: 0 } } }).png().toBuffer();
+    const r = await checkAndCleanImage(clear, MIN_SIDE.logo);
+    expect(r.ok && (await sharp(r.image.bytes).metadata()).hasAlpha).toBe(true);
   });
 });

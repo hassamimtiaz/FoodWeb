@@ -24,7 +24,7 @@ const NAV: AdminNavItem[] = [
   { key: "menu", label: "Menu", path: "/menu", permission: "menu.read", icon: MenuBookIcon },
   { key: "branches", label: "Branches", path: null, permission: "branch.manage", icon: StoreIcon },
   { key: "staff", label: "Staff", path: null, permission: "staff.manage", icon: UsersIcon },
-  { key: "settings", label: "Settings", path: null, permission: "branding.manage", icon: SettingsIcon },
+  { key: "settings", label: "Settings", path: "/settings/branding", permission: "branding.manage", icon: SettingsIcon },
 ];
 
 const STATUS_NOTICE: Partial<Record<TenantContext["tenantStatus"], { tone: "warning" | "danger"; title: string; body: string }>> = {

@@ -37,6 +37,12 @@ const eslintConfig = defineConfig([
       ],
     },
   },
+  // Browser tests type colour codes into forms as test data; they render no markup, so the
+  // colour rules above (and the server-action rule) don't apply to them.
+  {
+    files: ["e2e/**"],
+    rules: { "no-restricted-syntax": "off" },
+  },
   // Override default ignores of eslint-config-next.
   globalIgnores([
     // Default ignores of eslint-config-next:

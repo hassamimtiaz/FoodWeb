@@ -38,8 +38,9 @@ domains, menu, storefront) is in progress. Done: slice 1 (menu management in the
 admin: categories, items and sizes in `packages/core/src/catalog/manage.ts`; sold-out
 switch, reorder, archive) and slice 2 (option groups such as dips and add-ons, with min/max
 choices, linked to items; `catalog/modifiers.ts`) and slice 3 (uploads and item photos;
-ADR-021). Next: branding (logo, colours, contact details, draft and publish), then hours,
-storefront and the publish checklist. Platform MFA is deferred
+ADR-021) and slice 4 (branding: name, logo, colours, font and corners as a draft with
+publish, plus contact details; `branding/`, `business/contact.ts`). Next: branch hours, then
+the storefront and the publish checklist. Platform MFA is deferred
 by the project owner; it must be built before any production deployment (spec requires
 MFA for platform owners).
 Build one milestone at a time; isolation tests come

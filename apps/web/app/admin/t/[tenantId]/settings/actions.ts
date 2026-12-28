@@ -1,0 +1,94 @@
+"use server";
+
+import {
+  finishUpload, isAppError, publishBranding, requireTenantAccess, saveBrandingDraft, saveContactDetails, startUpload,
+  type TenantContext,
+} from "@repo/core";
+import { mediaDeps, pools } from "@/lib/server/db";
+import { getPrincipal } from "@/lib/server/session";
+
+// No redirect() here (ADR-018). The core services check membership and `branding.manage`;
+// nothing here grants access.
+
+type Fields = Readonly<Record<string, string>>;
+export type ActionResult = { error?: string; fields?: Fields };
+export type BrandingFormState = ActionResult & { savedRevision?: number; savedAt?: number };
+export type PublishState = ActionResult & { publishedRevision?: number };
+export type ContactFormState = ActionResult & { savedAt?: number };
+export type LogoUploadStart = ActionResult & { assetId?: string; uploadUrl?: string };
+export type LogoUploadDone = ActionResult & { assetId?: string; url?: string };
+
+const SESSION_ENDED = "Your session ended. Sign in again.";
+
+async function asMember<T extends ActionResult>(
+  tenantId: string, work: (ctx: TenantContext) => Promise<T>, onError?: (e: { message: string; fields?: Fields }) => T,
+): Promise<T> {
+  const fail = onError ?? ((e) => ({ error: e.message, fields: e.fields }) as T);
+  const principal = await getPrincipal();
+  if (!principal) return fail({ message: SESSION_ENDED });
+  try {
+    const ctx = await requireTenantAccess(pools().platform, principal, tenantId);
+    return await work(ctx);
+  } catch (e) {
+    if (isAppError(e)) return fail({ message: e.message, fields: e.fields });
+    throw e;
+  }
+}
+
+const text = (form: FormData, key: string, max: number) => String(form.get(key) ?? "").slice(0, max);
+
+export async function saveBrandingAction(tenantId: string, _prev: BrandingFormState, form: FormData): Promise<BrandingFormState> {
+  return asMember<BrandingFormState>(tenantId, async (ctx) => {
+    const { draftRevision } = await saveBrandingDraft(pools().router, ctx, {
+      brandName: text(form, "brandName", 200),
+      tagline: text(form, "tagline", 300),
+      template: text(form, "template", 40),
+      primaryColor: text(form, "primaryColor", 20),
+      secondaryColor: text(form, "secondaryColor", 20),
+      backgroundColor: text(form, "backgroundColor", 20),
+      font: text(form, "font", 40),
+      radius: text(form, "radius", 40),
+      logoAssetId: text(form, "logoAssetId", 36) || null,
+    }, Number(text(form, "revision", 12)));
+    return { savedRevision: draftRevision, savedAt: Date.now() };
+  });
+}
+
+export async function publishBrandingAction(tenantId: string, revision: number): Promise<PublishState> {
+  return asMember<PublishState>(tenantId, async (ctx) => {
+    const { publishedRevision } = await publishBranding(pools().router, ctx, Number(revision));
+    return { publishedRevision };
+  });
+}
+
+export async function saveContactAction(tenantId: string, _prev: ContactFormState, form: FormData): Promise<ContactFormState> {
+  return asMember<ContactFormState>(tenantId, async (ctx) => {
+    await saveContactDetails(pools().router, ctx, {
+      phone: text(form, "phone", 60),
+      whatsapp: text(form, "whatsapp", 60),
+      email: text(form, "email", 300),
+      address: text(form, "address", 600),
+    });
+    return { savedAt: Date.now() };
+  });
+}
+
+// Logos (ADR-021): the browser uploads straight to Storage with a one-time link.
+export async function startLogoUploadAction(tenantId: string, file: { contentType: string; byteSize: number }): Promise<LogoUploadStart> {
+  return asMember<LogoUploadStart>(
+    tenantId,
+    async (ctx) => startUpload(mediaDeps(), ctx, "branding", { contentType: String(file.contentType).slice(0, 100), byteSize: Number(file.byteSize) }),
+    (e) => ({ error: e.fields?.file ?? e.message }),
+  );
+}
+
+export async function finishLogoUploadAction(tenantId: string, assetId: string): Promise<LogoUploadDone> {
+  return asMember<LogoUploadDone>(
+    tenantId,
+    async (ctx) => {
+      const ready = await finishUpload(mediaDeps(), ctx, String(assetId).slice(0, 36));
+      return { assetId: ready.assetId, url: ready.url };
+    },
+    (e) => ({ error: e.fields?.file ?? e.message }),
+  );
+}

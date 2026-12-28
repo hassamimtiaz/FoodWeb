@@ -59,7 +59,7 @@ describe("reads", () => {
 
   it("without tenant context nothing is visible", async () => {
     for (const table of ["tenants", "business_settings", "branches", "categories", "menu_items", "item_variants",
-                         "modifier_groups", "modifier_options", "item_modifier_groups"]) {
+                         "modifier_groups", "modifier_options", "item_modifier_groups", "media_assets", "branding"]) {
       const { rows } = await app.query(`select count(*)::int as n from app.${table}`);
       expect(rows[0].n, table).toBe(0);
     }
@@ -117,6 +117,23 @@ describe("writes", () => {
     expect(touched).toEqual([0, 0]);
     await expect(asTenant(A, (db) => db.query("delete from app.modifier_groups"))).rejects.toThrow(/permission denied/);
     await expect(asTenant(A, (db) => db.query("delete from app.modifier_options"))).rejects.toThrow(/permission denied/);
+  });
+
+  it("branding: each tenant sees only its own; A cannot read, create, change or publish B's", async () => {
+    const a = await asTenant(A, async (db) => (await db.query("select tenant_id from app.branding")).rows);
+    const b = await asTenant(B, async (db) => (await db.query("select tenant_id, published_json->>'brandName' as name from app.branding")).rows);
+    expect(a).toEqual([]);
+    expect(b).toEqual([{ tenant_id: B, name: "Test Pizza" }]);
+    await expect(asTenant(A, (db) => db.query(
+      "insert into app.branding (tenant_id, draft_json, updated_by) values ($1, '{}', $1)", [B],
+    ))).rejects.toThrow(/row-level security/);
+    const touched = await asTenant(A, async (db) =>
+      (await db.query("update app.branding set published_json = '{}'::jsonb where tenant_id = $1", [B])).rowCount,
+    );
+    expect(touched).toBe(0);
+    await expect(asTenant(B, (db) => db.query("delete from app.branding"))).rejects.toThrow(/permission denied/);
+    // Only the listed columns can change: not the tenant or the creation time.
+    await expect(asTenant(B, (db) => db.query("update app.branding set created_at = now()"))).rejects.toThrow(/permission denied/);
   });
 
   it("sizes: each tenant sees only its own, and A cannot add a size to B's item", async () => {
