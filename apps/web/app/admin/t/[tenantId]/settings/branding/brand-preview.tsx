@@ -2,7 +2,7 @@
 
 import type { CSSProperties } from "react";
 import { themeTokens, type Theme } from "@repo/core/branding-theme";
-import { FONT_FAMILY } from "./fonts";
+import { FONT_FAMILY } from "@/app/_storefront/fonts";
 
 /**
  * A small storefront mock-up in the brand's colours, font and corners. It fills the

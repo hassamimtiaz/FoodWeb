@@ -41,8 +41,10 @@ choices, linked to items; `catalog/modifiers.ts`) and slice 3 (uploads and item 
 ADR-021) and slice 4 (branding: name, logo, colours, font and corners as a draft with
 publish, plus contact details; `branding/`, `business/contact.ts`) and slice 5 (branches:
 order methods, fees, ordering pause, weekly hours with overnight times, closures;
-`branches/`; open/closed logic in `branches/schedule.ts`). Next: the storefront and the
-publish checklist. Platform MFA is deferred
+`branches/`; open/closed logic in `branches/schedule.ts`) and slice 6 (public storefront on
+the restaurant's own host, read-only menu with published branding, images through
+`/media/<id>`, staff preview with the draft branding; `storefront/`). Next: the publish
+checklist that moves a business from Setting up to Active. Platform MFA is deferred
 by the project owner; it must be built before any production deployment (spec requires
 MFA for platform owners).
 Build one milestone at a time; isolation tests come

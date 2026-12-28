@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { getBranding, getBusinessSettings, viewUrls } from "@repo/core";
+import { buttonStyles } from "@/components/ui";
 import { mediaDeps, pools } from "@/lib/server/db";
 import { handleAppError, requireTenant } from "@/lib/server/session";
 import { SettingsFrame, requireSettingsEditor } from "../settings-frame";
@@ -22,7 +24,12 @@ export default async function BrandingPage({ params }: PageProps<"/admin/t/[tena
     : null;
 
   return (
-    <SettingsFrame ctx={ctx} active="branding" description="Your name, logo and colours. Save a draft, check the preview, then publish.">
+    <SettingsFrame
+      ctx={ctx}
+      active="branding"
+      description="Your name, logo and colours. Save a draft, check the preview, then publish."
+      actions={<Link href={`/t/${tenantId}/preview`} className={buttonStyles({ variant: "secondary" })}>Preview storefront</Link>}
+    >
       <BrandingForm
         tenantId={tenantId}
         draft={branding.draft}

@@ -119,6 +119,8 @@ test("the session cookie is host-only and sign-out ends it", async ({ page, cont
 
 test("internal routes and unknown hosts are not reachable", async ({ request }) => {
   expect((await request.get(`${ADMIN}/admin/login`)).status()).toBe(404);
-  expect((await request.get(`${storefront("testgrill")}/`)).status()).toBe(404);
+  // Internal paths can't be reached from a storefront host either, and unknown hosts are 404.
+  expect((await request.get(`${storefront("testgrill")}/site/testgrill.localhost`)).status()).toBe(404);
+  expect((await request.get(`${storefront("no-such-business")}/`)).status()).toBe(404);
   expect((await request.get(`${PLATFORM}/platform/tenants`)).status()).toBe(404);
 });
