@@ -92,3 +92,4 @@ export {
   MAX_ALERT_EMAILS, getNotificationSettings, listDeliveryProblems, retryDelivery, saveNotificationSettings,
   type DeliveryProblem, type NotificationSettings, type NotificationSettingsInput,
 } from "./notifications/settings";
+export { MAX_REPORT_DAYS, getSalesReport, type SalesReport, type SalesReportInput } from "./reports/sales";

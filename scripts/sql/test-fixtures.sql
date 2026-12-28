@@ -234,3 +234,42 @@ insert into app.branding (tenant_id, draft_json, draft_revision, published_json,
    1,
    '{"schemaVersion":1,"brandName":"Test Diner","tagline":"Fake food, real orders","template":"modern","primaryColor":"#0F766E","secondaryColor":"#111111","backgroundColor":"#FFFFFF","font":"inter","radius":"medium"}',
    1, now(), '00000000-0000-4000-a000-00000000000e', '00000000-0000-4000-a000-00000000000e');
+
+-- Test Diner's sales history for the report tests (M4 REP-001): 1 and 2 December 2026, Karachi
+-- time (UTC+5). Final statuses only, so these never appear in the live queue tabs. Order
+-- numbers from 9001 keep clear of the numbers checkout hands out in tests.
+--   #  branch  local time        status     method    total   payment
+--   1  Main    1 Dec 10:00       completed  pickup    1000    paid
+--   2  Main    1 Dec 14:00       completed  delivery   650    not paid
+--   3  Uptown  1 Dec 15:00       cancelled  pickup     300    paid, then refunded
+--   4  Uptown  1 Dec 16:00       rejected   pickup     500    not paid
+--   5  Main    1 Dec 23:30       completed  pickup     200    paid   (last minutes of 1 Dec)
+--   6  Main    2 Dec 00:00       completed  pickup     500    paid   (first minute of 2 Dec)
+--   7  Uptown  2 Dec 12:00       completed  delivery  1150    paid
+insert into app.orders (tenant_id, id, branch_id, order_number, fulfillment_type, status, payment_status, currency,
+                        subtotal_minor, delivery_minor, total_minor, customer_snapshot, fulfillment_snapshot, created_at, updated_at) values
+  ('00000000-0000-4000-a000-00000000000e', '00000000-0000-4000-8000-0000000000e1', '00000000-0000-4000-e000-0000000000e1', 9001, 'pickup', 'completed', 'paid', 'PKR', 100000, 0, 100000, '{"name":"History One","phone":"+92 300 0000001"}', '{"branchName":"Main"}', '2026-12-01 05:00Z', '2026-12-01 05:30Z'),
+  ('00000000-0000-4000-a000-00000000000e', '00000000-0000-4000-8000-0000000000e2', '00000000-0000-4000-e000-0000000000e1', 9002, 'delivery', 'completed', 'unpaid', 'PKR', 50000, 15000, 65000, '{"name":"History Two","phone":"+92 300 0000002"}', '{"branchName":"Main","address":"1 Fake Lane"}', '2026-12-01 09:00Z', '2026-12-01 09:40Z'),
+  ('00000000-0000-4000-a000-00000000000e', '00000000-0000-4000-8000-0000000000e3', '00000000-0000-4000-e000-0000000000e2', 9001, 'pickup', 'cancelled', 'refunded', 'PKR', 30000, 0, 30000, '{"name":"History Three","phone":"+92 300 0000003"}', '{"branchName":"Uptown"}', '2026-12-01 10:00Z', '2026-12-01 10:20Z'),
+  ('00000000-0000-4000-a000-00000000000e', '00000000-0000-4000-8000-0000000000e4', '00000000-0000-4000-e000-0000000000e2', 9002, 'pickup', 'rejected', 'unpaid', 'PKR', 50000, 0, 50000, '{"name":"History Four","phone":"+92 300 0000004"}', '{"branchName":"Uptown"}', '2026-12-01 11:00Z', '2026-12-01 11:05Z'),
+  ('00000000-0000-4000-a000-00000000000e', '00000000-0000-4000-8000-0000000000e5', '00000000-0000-4000-e000-0000000000e1', 9003, 'pickup', 'completed', 'paid', 'PKR', 20000, 0, 20000, '{"name":"History Five","phone":"+92 300 0000005"}', '{"branchName":"Main"}', '2026-12-01 18:30Z', '2026-12-01 18:50Z'),
+  ('00000000-0000-4000-a000-00000000000e', '00000000-0000-4000-8000-0000000000e6', '00000000-0000-4000-e000-0000000000e1', 9004, 'pickup', 'completed', 'paid', 'PKR', 50000, 0, 50000, '{"name":"History Six","phone":"+92 300 0000006"}', '{"branchName":"Main"}', '2026-12-01 19:00Z', '2026-12-01 19:20Z'),
+  ('00000000-0000-4000-a000-00000000000e', '00000000-0000-4000-8000-0000000000e7', '00000000-0000-4000-e000-0000000000e2', 9003, 'delivery', 'completed', 'paid', 'PKR', 100000, 15000, 115000, '{"name":"History Seven","phone":"+92 300 0000007"}', '{"branchName":"Uptown","address":"2 Fake Lane"}', '2026-12-02 07:00Z', '2026-12-02 07:45Z');
+insert into app.order_items (tenant_id, order_id, name_snapshot, variant_snapshot, base_price_minor, unit_price_minor, quantity, line_total_minor) values
+  ('00000000-0000-4000-a000-00000000000e', '00000000-0000-4000-8000-0000000000e1', 'Diner Burger', null, 50000, 50000, 2, 100000),
+  ('00000000-0000-4000-a000-00000000000e', '00000000-0000-4000-8000-0000000000e2', 'Diner Burger', null, 50000, 50000, 1, 50000),
+  ('00000000-0000-4000-a000-00000000000e', '00000000-0000-4000-8000-0000000000e3', 'Diner Fries', 'Large', 30000, 30000, 1, 30000),
+  ('00000000-0000-4000-a000-00000000000e', '00000000-0000-4000-8000-0000000000e4', 'Diner Burger', null, 50000, 50000, 1, 50000),
+  ('00000000-0000-4000-a000-00000000000e', '00000000-0000-4000-8000-0000000000e5', 'Diner Fries', 'Small', 20000, 20000, 1, 20000),
+  ('00000000-0000-4000-a000-00000000000e', '00000000-0000-4000-8000-0000000000e6', 'Diner Burger', null, 50000, 50000, 1, 50000),
+  ('00000000-0000-4000-a000-00000000000e', '00000000-0000-4000-8000-0000000000e7', 'Diner Burger', null, 50000, 50000, 2, 100000);
+insert into app.payments (tenant_id, id, order_id, method, amount_minor, currency, status, recorded_by, recorded_at) values
+  ('00000000-0000-4000-a000-00000000000e', '00000000-0000-4000-8100-0000000000e1', '00000000-0000-4000-8000-0000000000e1', 'cash', 100000, 'PKR', 'paid', '00000000-0000-4000-d000-000000000013', '2026-12-01 05:30Z'),
+  ('00000000-0000-4000-a000-00000000000e', '00000000-0000-4000-8100-0000000000e2', '00000000-0000-4000-8000-0000000000e2', 'cash', 65000, 'PKR', 'pending', null, null),
+  ('00000000-0000-4000-a000-00000000000e', '00000000-0000-4000-8100-0000000000e3', '00000000-0000-4000-8000-0000000000e3', 'cash', 30000, 'PKR', 'paid', '00000000-0000-4000-d000-000000000013', '2026-12-01 10:10Z'),
+  ('00000000-0000-4000-a000-00000000000e', '00000000-0000-4000-8100-0000000000e4', '00000000-0000-4000-8000-0000000000e4', 'cash', 50000, 'PKR', 'pending', null, null),
+  ('00000000-0000-4000-a000-00000000000e', '00000000-0000-4000-8100-0000000000e5', '00000000-0000-4000-8000-0000000000e5', 'cash', 20000, 'PKR', 'paid', '00000000-0000-4000-d000-000000000013', '2026-12-01 18:50Z'),
+  ('00000000-0000-4000-a000-00000000000e', '00000000-0000-4000-8100-0000000000e6', '00000000-0000-4000-8000-0000000000e6', 'cash', 50000, 'PKR', 'paid', '00000000-0000-4000-d000-000000000013', '2026-12-02 03:00Z'),
+  ('00000000-0000-4000-a000-00000000000e', '00000000-0000-4000-8100-0000000000e7', '00000000-0000-4000-8000-0000000000e7', 'cash', 115000, 'PKR', 'paid', '00000000-0000-4000-d000-000000000013', '2026-12-02 07:45Z');
+insert into app.refunds (tenant_id, payment_id, order_id, method, amount_minor, currency, reason, recorded_by, recorded_at) values
+  ('00000000-0000-4000-a000-00000000000e', '00000000-0000-4000-8100-0000000000e3', '00000000-0000-4000-8000-0000000000e3', 'cash', 30000, 'PKR', 'Customer changed their mind', '00000000-0000-4000-d000-000000000013', '2026-12-01 10:20Z');

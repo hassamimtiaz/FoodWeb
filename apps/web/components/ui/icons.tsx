@@ -26,6 +26,9 @@ function Icon({ className, children, ...props }: IconProps) {
 export const DashboardIcon = (p: IconProps) => (
   <Icon {...p}><rect x="3" y="3" width="7" height="9" rx="1.5" /><rect x="14" y="3" width="7" height="5" rx="1.5" /><rect x="14" y="12" width="7" height="9" rx="1.5" /><rect x="3" y="16" width="7" height="5" rx="1.5" /></Icon>
 );
+export const ChartIcon = (p: IconProps) => (
+  <Icon {...p}><path d="M4 20h16" /><path d="M7 16v-5M12 16V7M17 16v-8" /></Icon>
+);
 export const OrdersIcon = (p: IconProps) => (
   <Icon {...p}><path d="M5 3h14v18l-3-2-2 2-2-2-2 2-2-2-3 2z" /><path d="M9 8h6M9 12h6M9 16h3" /></Icon>
 );

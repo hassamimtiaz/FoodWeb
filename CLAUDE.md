@@ -50,7 +50,7 @@ the restaurant's own host, read-only menu with published branding, images throug
 checklist worked out from current data, and owner-only publishing from Setting up to Active,
 audited as `tenant.publish`; `business/publish.ts`). Custom domains (DOM-002, on Vercel) and
 branch price overrides are deferred until deployment. M3 is done otherwise. M4 (checkout and
-orders) is in progress. Done: slice 1 (orders tables, cart pricing and guest order placement with
+orders) is done. Done: slice 1 (orders tables, cart pricing and guest order placement with
 duplicate protection, per-branch numbers, frozen item copies, cash payment row, tracking code
 and outbox event; `orders/pricing.ts`, `orders/checkout.ts`; no tax, cash only, no delivery
 zones yet) and slice 2 (storefront cart kept in the browser, checkout page with live quotes,
@@ -67,7 +67,11 @@ an `app.refunds` row records it, managers only; printable receipt from the order
 addresses and the customer's updates through Resend, retries with backoff, gives up after 6 tries;
 runs after each order change with `after()` and on a schedule via the admin host's `/internal/outbox`
 with `WORKER_SECRET`; `pnpm worker` locally; failed emails and Retry on Settings → Notifications).
-Next: the sales report and the M4 end-to-end checks (slice 6). Platform MFA is deferred
+Slice 6: the sales report on the admin's Reports page (`reports/sales.ts`, `report.view`: orders
+placed on local days in the business's time zone, by status, day, branch and popular item; completed
+sales, cash collected, refunds and completed-but-unpaid kept apart; branch managers see their branches;
+up to 92 days, no export yet) and the remaining M4 browser checks (duplicate checkout, the full exit
+flow). Next: M5 (pilot release); its deployment steps wait until the project owner asks. Platform MFA is deferred
 by the project owner; it must be built before any production deployment (spec requires
 MFA for platform owners).
 Build one milestone at a time; isolation tests come
@@ -128,7 +132,7 @@ before more tenant features.
 Slug `foodweb`, PKR, Asia/Karachi. Menu: Anda Shami Burger, Shawarma, Shawarma Pocket,
 Shawarma Platter, Wrap, Fries (S/M/L), Chicken Strips (1/3/5 pc), Wings (6 pc), Loaded Fries
 with chicken; Add Ons, Dips and Drinks. Brand colors: mustard, black, white, orange.
-Test fixtures use fictional tenants ("Test Grill", "Test Pizza", "Test Cafe", empty menu, for status and menu-editing tests, and "Test Bakery", in Setting up, for the publish test, and "Test Diner", open around the clock with Main and Uptown branches and its own staff, for ordering tests) with fake data only,
+Test fixtures use fictional tenants ("Test Grill", "Test Pizza", "Test Cafe", empty menu, for status and menu-editing tests, and "Test Bakery", in Setting up, for the publish test, and "Test Diner", open around the clock with Main and Uptown branches and its own staff, for ordering tests, plus a fixed order history on 1–2 December 2026 for the report tests) with fake data only,
 never Food Web's real name or menu, so the real business can be onboarded locally.
 
 ## Git
