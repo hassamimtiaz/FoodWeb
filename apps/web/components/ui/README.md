@@ -59,8 +59,9 @@ focus returns to the button that opened it. Use it for confirmations of sensitiv
 
 ## Forms
 
-`Field`, `SelectField`, `TextAreaField` and `CheckboxField` wrap native controls in their
-label, so they need no ids. `ColorField` is a hex text box with the browser's colour picker
+`Field`, `SelectField`, `TextAreaField`, `CheckboxField` and `RadioField` wrap native controls
+in their label, so they need no ids. Put a group of `RadioField`s with one `name` in a
+`<fieldset>` with a `<legend>` that asks the question. `ColorField` is a hex text box with the browser's colour picker
 beside it (outside the label, so the text box's name is just the label). Pass `error` to show a message and mark the control invalid.
 A form whose `<select>` is controlled must not use `<form action>`: React resets the form
 after the action and the select shows a different option than its state. Submit with

@@ -1,7 +1,7 @@
 // Staff order handling (spec 11.3, 11.5; M4 ORD-003, FE-004) as the runtime roles. Orders are
 // placed on Test Diner through checkout, then moved by its fixture staff: owner, cashier,
-// kitchen, and a branch manager who only has the Uptown branch. Only this file orders from
-// Test Diner, so queue counts are checked as differences.
+// kitchen, and a branch manager who only has the Uptown branch. Queue counts are checked as
+// differences on Main; payments.test.ts, which runs at the same time, only orders at Uptown.
 import { randomUUID } from "node:crypto";
 import pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -60,10 +60,10 @@ const fails = async (p: Promise<unknown>) => (await p.then(() => { throw new Err
 describe("moving an order through its statuses", () => {
   it("takes a pickup order from placed to completed, with history and outbox events", async () => {
     const id = await order();
-    expect(await move(cashier, id, "accepted", 1)).toEqual({ status: "accepted", version: 2 });
-    expect(await move(kitchen, id, "preparing", 2)).toEqual({ status: "preparing", version: 3 });
-    expect(await move(kitchen, id, "ready", 3)).toEqual({ status: "ready", version: 4 });
-    expect(await move(cashier, id, "completed", 4)).toEqual({ status: "completed", version: 5 });
+    expect(await move(cashier, id, "accepted", 1)).toMatchObject({ status: "accepted", version: 2 });
+    expect(await move(kitchen, id, "preparing", 2)).toMatchObject({ status: "preparing", version: 3 });
+    expect(await move(kitchen, id, "ready", 3)).toMatchObject({ status: "ready", version: 4 });
+    expect(await move(cashier, id, "completed", 4)).toMatchObject({ status: "completed", version: 5 });
 
     const history = (await owner.query(
       "select from_status, to_status, actor_id, reason from app.order_status_history where tenant_id = $1 and order_id = $2 order by occurred_at, id",
@@ -88,7 +88,7 @@ describe("moving an order through its statuses", () => {
     await move(kitchen, delivery, "ready", 3);
     expect((await fails(move(cashier, delivery, "completed", 4))).code).toBe("VALIDATION_FAILED");
     await move(cashier, delivery, "out_for_delivery", 4);
-    expect(await move(cashier, delivery, "completed", 5)).toEqual({ status: "completed", version: 6 });
+    expect(await move(cashier, delivery, "completed", 5)).toMatchObject({ status: "completed", version: 6 });
 
     const pickup = await order("pickup");
     await move(ownerCtx, pickup, "accepted", 1);
@@ -118,7 +118,7 @@ describe("who may do what", () => {
     expect((await fails(move(cashier, id, "preparing", 2))).code).toBe("FORBIDDEN");
     expect((await fails(move(cashier, id, "cancelled", 2, "Changed mind"))).code).toBe("FORBIDDEN");
     expect((await fails(move(kitchen, id, "cancelled", 2, "Changed mind"))).code).toBe("FORBIDDEN");
-    expect(await move(ownerCtx, id, "cancelled", 2, "Customer called to cancel")).toEqual({ status: "cancelled", version: 3 });
+    expect(await move(ownerCtx, id, "cancelled", 2, "Customer called to cancel")).toMatchObject({ status: "cancelled", version: 3 });
   });
 
   it("needs a reason to reject or cancel, and keeps it in the history", async () => {
@@ -144,7 +144,7 @@ describe("who may do what", () => {
     expect(queue.branches.map((b) => b.name)).toEqual(["Uptown"]);
     expect(queue.orders.every((o) => o.branchId === UPTOWN)).toBe(true);
     expect(queue.orders.some((o) => o.id === uptownOrder)).toBe(true);
-    expect(await move(manager, uptownOrder, "cancelled", 1, "Duplicate order")).toEqual({ status: "cancelled", version: 2 });
+    expect(await move(manager, uptownOrder, "cancelled", 1, "Duplicate order")).toMatchObject({ status: "cancelled", version: 2 });
   });
 
   it("treats another business's order as not found", async () => {
@@ -211,14 +211,14 @@ describe("what staff see", () => {
   });
 
   it("counts each tab and keeps only today's finished orders in Done", async () => {
-    const before = await listOrders(router, ownerCtx, { tab: "new" });
+    const before = await listOrders(router, ownerCtx, { tab: "new", branchId: MAIN });
     const fresh = await order();
     const taken = await order();
     const turnedDown = await order();
     await move(cashier, taken, "accepted", 1);
     await move(cashier, turnedDown, "rejected", 1, "Sold out");
 
-    const now = await listOrders(router, ownerCtx, { tab: "new" });
+    const now = await listOrders(router, ownerCtx, { tab: "new", branchId: MAIN });
     expect(now.counts.new - before.counts.new).toBe(1);
     expect(now.counts.active - before.counts.active).toBe(1);
     expect(now.counts.done - before.counts.done).toBe(1);
@@ -228,12 +228,12 @@ describe("what staff see", () => {
     const placed = now.orders.map((o) => o.placedAt.getTime());
     expect([...placed].sort((a, b) => a - b)).toEqual(placed);
 
-    const done = await listOrders(router, ownerCtx, { tab: "done" });
+    const done = await listOrders(router, ownerCtx, { tab: "done", branchId: MAIN });
     expect(done.orders[0]!.id).toBe(turnedDown);
     expect(done.timezone).toBe("Asia/Karachi");
 
     // Two days later, today's finished orders have left Done; open orders still count.
-    const later = await listOrders(router, ownerCtx, { tab: "done" }, new Date(Date.now() + 2 * 86_400_000));
+    const later = await listOrders(router, ownerCtx, { tab: "done", branchId: MAIN }, new Date(Date.now() + 2 * 86_400_000));
     expect(later.orders.some((o) => o.id === turnedDown)).toBe(false);
     expect(later.counts.new).toBe(now.counts.new);
 

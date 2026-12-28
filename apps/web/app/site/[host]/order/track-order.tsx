@@ -115,7 +115,11 @@ export function TrackOrder({ timeZone }: { timeZone: string }) {
           {o.fulfillment === "delivery" && <div className="flex justify-between"><dt>Delivery</dt><dd className="tabular-nums">{o.deliveryMinor > 0 ? formatMoney(o.deliveryMinor, o.currency) : "Free"}</dd></div>}
           <div className="flex justify-between text-base font-bold"><dt>Total</dt><dd className="tabular-nums">{formatMoney(o.totalMinor, o.currency)}</dd></div>
         </dl>
-        <p className="text-sm">{o.paymentStatus === "paid" ? "Paid." : `Pay cash ${o.fulfillment === "pickup" ? "when you pick up" : "on delivery"}.`}</p>
+        <p className="text-sm">
+          {o.paymentStatus === "paid" ? "Paid in cash." : o.paymentStatus === "refunded" ? "Paid in cash, then refunded."
+            : o.status === "rejected" || o.status === "cancelled" ? "Nothing to pay."
+              : `Pay cash ${o.fulfillment === "pickup" ? "when you pick up" : "on delivery"}.`}
+        </p>
         <Link href="/" className={brandButton("secondary", "w-full")} style={corner}>Back to the menu</Link>
       </aside>
     </div>

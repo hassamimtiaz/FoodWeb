@@ -9,7 +9,7 @@ import { pools } from "@/lib/server/db";
 import { handleAppError, requireTenant } from "@/lib/server/session";
 import { AdminShell } from "../../../_components/admin-shell";
 import { AutoRefresh } from "./auto-refresh";
-import { ago, clock, FULFILLMENT_LABEL, STATUS_TONE } from "./format";
+import { ago, clock, FULFILLMENT_LABEL, listPaymentBadge, STATUS_TONE } from "./format";
 import { QueueWatcher } from "./queue-watcher";
 
 export const metadata: Metadata = { title: "Orders", robots: { index: false } };
@@ -83,36 +83,40 @@ export default async function OrdersPage({ params, searchParams }: PageProps<"/a
         <Card><EmptyState icon={InboxIcon} title={`No orders in ${tabLabel}`}>{EMPTY[queue.tab]}</EmptyState></Card>
       ) : (
         <ul className="space-y-2" aria-label={`${tabLabel} orders`}>
-          {queue.orders.map((o) => (
-            <li key={o.id}>
-              <Link
-                href={`/t/${tenantId}/orders/${o.id}`}
-                aria-label={`Order #${o.orderNumber}, ${STATUS_LABEL[o.status]}, ${o.customerName}`}
-                className="flex items-center gap-4 rounded-card border border-line bg-surface p-4 shadow-card transition-colors hover:border-line-strong"
-              >
-                <span className="w-14 shrink-0 text-lg font-semibold tabular-nums text-ink">#{o.orderNumber}</span>
-                <span className="min-w-0 flex-1">
-                  <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                    <span className="truncate font-medium text-ink">{o.customerName}</span>
-                    <Badge tone={STATUS_TONE[o.status]} dot>{STATUS_LABEL[o.status]}</Badge>
-                    <Badge>{FULFILLMENT_LABEL[o.fulfillment]}</Badge>
+          {queue.orders.map((o) => {
+            const payment = listPaymentBadge(o.status, o.paymentStatus);
+            return (
+              <li key={o.id}>
+                <Link
+                  href={`/t/${tenantId}/orders/${o.id}`}
+                  aria-label={`Order #${o.orderNumber}, ${STATUS_LABEL[o.status]}${payment ? `, ${payment.label}` : ""}, ${o.customerName}`}
+                  className="flex items-center gap-4 rounded-card border border-line bg-surface p-4 shadow-card transition-colors hover:border-line-strong"
+                >
+                  <span className="w-14 shrink-0 text-lg font-semibold tabular-nums text-ink">#{o.orderNumber}</span>
+                  <span className="min-w-0 flex-1">
+                    <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                      <span className="truncate font-medium text-ink">{o.customerName}</span>
+                      <Badge tone={STATUS_TONE[o.status]} dot>{STATUS_LABEL[o.status]}</Badge>
+                      <Badge>{FULFILLMENT_LABEL[o.fulfillment]}</Badge>
+                      {payment && <Badge tone={payment.tone}>{payment.label}</Badge>}
+                    </span>
+                    <span className="mt-1 block text-sm text-ink-muted">
+                      {o.itemCount} {o.itemCount === 1 ? "item" : "items"}
+                      {queue.branches.length > 1 && <> · {o.branchName}</>}
+                      {" · "}
+                      {queue.tab === "done" ? `${STATUS_LABEL[o.status]} at ${clock(o.updatedAt, queue.timezone)}` : (
+                        <>Placed {clock(o.placedAt, queue.timezone)} · {ago(o.placedAt, now)}</>
+                      )}
+                    </span>
                   </span>
-                  <span className="mt-1 block text-sm text-ink-muted">
-                    {o.itemCount} {o.itemCount === 1 ? "item" : "items"}
-                    {queue.branches.length > 1 && <> · {o.branchName}</>}
-                    {" · "}
-                    {queue.tab === "done" ? `${STATUS_LABEL[o.status]} at ${clock(o.updatedAt, queue.timezone)}` : (
-                      <>Placed {clock(o.placedAt, queue.timezone)} · {ago(o.placedAt, now)}</>
-                    )}
-                  </span>
-                </span>
-                {o.totalMinor !== null && (
-                  <span className="hidden shrink-0 text-sm font-medium tabular-nums text-ink sm:block">{formatMoney(o.totalMinor, o.currency)}</span>
-                )}
-                <ChevronRightIcon className="shrink-0 text-ink-faint" />
-              </Link>
-            </li>
-          ))}
+                  {o.totalMinor !== null && (
+                    <span className="hidden shrink-0 text-sm font-medium tabular-nums text-ink sm:block">{formatMoney(o.totalMinor, o.currency)}</span>
+                  )}
+                  <ChevronRightIcon className="shrink-0 text-ink-faint" />
+                </Link>
+              </li>
+            );
+          })}
         </ul>
       )}
     </AdminShell>

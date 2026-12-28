@@ -55,8 +55,11 @@ order tracking at `/order#<code>` refreshed every 20 seconds, `orders/tracking.t
 order pages are no-store and no-referrer; in-memory rate limits per server for now) and slice 3
 (staff order queue and order page in the restaurant admin, refreshed every 10 seconds; status
 changes in `orders/staff.ts` with the rules in `orders/status.ts`: role per step, branch scope,
-expected version, history and outbox event; kitchen sees no customer contact or totals). Next:
-cash payments and the receipt (slice 4). Platform MFA is deferred
+expected version, history and outbox event; kitchen sees no customer contact or totals) and
+slice 4 (cash payments in `orders/payments.ts`: staff with `cash.record` mark the full total
+received, safe to repeat; cancelling a paid order must say whether the cash was given back, and
+an `app.refunds` row records it, managers only; printable receipt from the order's copies,
+`orders/receipt.ts`). Next: order notifications through the outbox (slice 5). Platform MFA is deferred
 by the project owner; it must be built before any production deployment (spec requires
 MFA for platform owners).
 Build one milestone at a time; isolation tests come

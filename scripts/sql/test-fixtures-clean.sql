@@ -30,6 +30,7 @@ where t.id in ('00000000-0000-4000-a000-00000000000a', '00000000-0000-4000-a000-
 delete from app.order_item_modifiers where tenant_id in (select id from test_tenants);
 delete from app.order_items where tenant_id in (select id from test_tenants);
 delete from app.order_status_history where tenant_id in (select id from test_tenants);
+delete from app.refunds where tenant_id in (select id from test_tenants);
 delete from app.payments where tenant_id in (select id from test_tenants);
 delete from app.order_tracking_tokens where tenant_id in (select id from test_tenants);
 delete from app.order_idempotency_keys where tenant_id in (select id from test_tenants);

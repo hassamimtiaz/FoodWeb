@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { permissionsFor } from "../identity/permissions";
-import { allowedSteps, FINISHED, ORDER_STATUSES, QUEUE_TABS, seesCustomerDetails, stepsFrom } from "./status";
+import {
+  allowedSteps, canRecordCash, canRecordRefund, FINISHED, ORDER_STATUSES, QUEUE_TABS, refundOwed, seesCustomerDetails, stepsFrom,
+} from "./status";
 
 const to = (steps: { to: string }[]) => steps.map((s) => s.to);
 
@@ -59,5 +61,26 @@ describe("order status rules (spec 11.3)", () => {
     for (const status of ORDER_STATUSES) {
       expect(QUEUE_TABS.filter((t) => t.statuses.includes(status))).toHaveLength(1);
     }
+  });
+
+  it("records cash only once the order is taken, and only once", () => {
+    const cashier = permissionsFor("cashier");
+    expect(canRecordCash("placed", "unpaid", cashier)).toBe(false);
+    for (const status of ["accepted", "preparing", "ready", "out_for_delivery", "completed"] as const) {
+      expect(canRecordCash(status, "unpaid", cashier)).toBe(true);
+    }
+    expect(canRecordCash("rejected", "unpaid", cashier)).toBe(false);
+    expect(canRecordCash("cancelled", "unpaid", cashier)).toBe(false);
+    expect(canRecordCash("completed", "paid", cashier)).toBe(false);
+    expect(canRecordCash("completed", "unpaid", permissionsFor("kitchen"))).toBe(false);
+  });
+
+  it("owes a refund only for a cancelled order whose cash was kept, and lets managers record it", () => {
+    expect(refundOwed("cancelled", "paid")).toBe(true);
+    expect(refundOwed("cancelled", "unpaid")).toBe(false);
+    expect(refundOwed("completed", "paid")).toBe(false);
+    expect(refundOwed("cancelled", "refunded")).toBe(false);
+    expect(canRecordRefund("cancelled", "paid", permissionsFor("branch_manager"))).toBe(true);
+    expect(canRecordRefund("cancelled", "paid", permissionsFor("cashier"))).toBe(false);
   });
 });

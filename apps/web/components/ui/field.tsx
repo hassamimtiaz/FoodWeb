@@ -140,6 +140,29 @@ export function CheckboxField({
   );
 }
 
+/** One choice in a group: give every radio in the group the same `name`. Wrap the group in a fieldset with a legend. */
+export function RadioField({
+  label, hint, className, ...input
+}: { label: string; hint?: ReactNode; className?: string } & Omit<InputHTMLAttributes<HTMLInputElement>, "type">) {
+  return (
+    <label className={cn("flex cursor-pointer items-start gap-3", className)}>
+      <input
+        type="radio"
+        className={cn(
+          "mt-0.5 size-4 shrink-0 cursor-pointer rounded-full border-line-strong accent-accent",
+          "focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-accent/20",
+          "disabled:cursor-not-allowed disabled:opacity-60",
+        )}
+        {...input}
+      />
+      <span className="min-w-0">
+        <span className="block text-sm font-medium text-ink">{label}</span>
+        {hint && <span className="mt-0.5 block text-xs text-ink-faint">{hint}</span>}
+      </span>
+    </label>
+  );
+}
+
 // The native picker needs some colour while the text is invalid. It isn't a design colour, so
 // it's built here rather than written as a hex literal (which the colour lint refuses).
 const PICKER_EMPTY = `#${"0".repeat(6)}`;

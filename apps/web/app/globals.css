@@ -228,3 +228,19 @@
     background: color-mix(in oklab, var(--accent) 25%, transparent);
   }
 }
+
+/* ── Print ──────────────────────────────────────────────────────────────────── */
+/* Paper is white: printed pages (such as order receipts) use the light tokens in any theme. */
+@media print {
+  :root[data-theme="dark"] {
+    --canvas: var(--neutral-0);
+    --surface: var(--neutral-0);
+    --subtle: var(--neutral-50);
+    --line: var(--neutral-100);
+    --line-strong: var(--neutral-200);
+    --ink: #1c1917;
+    --ink-muted: var(--neutral-600);
+    --ink-faint: var(--neutral-500);
+    color-scheme: light;
+  }
+}

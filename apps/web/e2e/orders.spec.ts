@@ -1,44 +1,7 @@
-import { randomUUID } from "node:crypto";
-import { expect, test, type Browser, type Page } from "@playwright/test";
-import { ADMIN, storefront } from "./hosts";
+import { expect, test } from "@playwright/test";
+import { customerOrders, guest, orderLink, ORDERS, staff, status } from "./order-helpers";
 
-// Restaurant staff handle orders that customers place on Test Diner (spec FE-004). Each test
-// orders with its own customer name, so tests running in parallel find their own orders.
-// Test Diner's staff: owner, cashier and kitchen see both branches; the manager only Uptown.
-const DINER = "00000000-0000-4000-a000-00000000000e";
-const SHOP = storefront("testdiner");
-const ORDERS = `${ADMIN}/t/${DINER}/orders`;
-
-/** A customer orders one Diner Burger for pickup in their own browser; returns the tracking page. */
-async function customerOrders(browser: Browser, name: string, branch: "Main" | "Uptown" = "Main"): Promise<Page> {
-  const page = await (await browser.newContext()).newPage();
-  await page.goto(`${SHOP}/`);
-  await page.getByRole("button", { name: "Add Diner Burger" }).click();
-  await page.getByRole("dialog", { name: "Diner Burger" }).getByRole("button", { name: /Add to cart/ }).click();
-  await page.getByRole("link", { name: /View cart/ }).click();
-  if (branch !== "Main") await page.getByRole("combobox", { name: "Branch" }).selectOption({ label: branch });
-  await expect(page.getByRole("complementary", { name: "Order total" })).toContainText("TotalRs 500");
-  await page.getByLabel("Name").fill(name);
-  await page.getByLabel("Phone").fill("+92 300 2222222");
-  await page.getByRole("button", { name: "Place order" }).click();
-  await expect(page.getByRole("heading", { level: 1, name: "Order placed" })).toBeVisible();
-  return page;
-}
-
-async function staff(browser: Browser, email: string, next = `/t/${DINER}/orders`): Promise<Page> {
-  const page = await (await browser.newContext()).newPage();
-  await page.goto(`${ADMIN}/login?next=${encodeURIComponent(next)}`);
-  await page.getByLabel("Email").fill(email);
-  await page.getByLabel("Password").fill("password123");
-  await page.getByRole("button", { name: "Sign in" }).click();
-  await expect(page).not.toHaveURL(/\/login/);
-  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
-  return page;
-}
-
-const guest = () => `Guest ${randomUUID().slice(0, 6)}`;
-const orderLink = (page: Page, name: string) => page.getByRole("link", { name: new RegExp(`^Order #\\d+, .*, ${name}$`) });
-const status = (page: Page, label: string) => expect(page.locator("h1 + p").getByText(label, { exact: true })).toBeVisible();
+// Restaurant staff handle orders that customers place on Test Diner (spec FE-004).
 
 test("an order goes from the customer to the cashier, the kitchen and back, and the customer sees it", async ({ browser }) => {
   const name = guest();
@@ -52,7 +15,7 @@ test("an order goes from the customer to the cashier, the kitchen and back, and 
   await orderLink(cashier, name).click();
   await status(cashier, "New");
   await expect(cashier.getByRole("link", { name: "+92 300 2222222" })).toBeVisible();
-  await expect(cashier.getByText("TotalRs 500", { exact: true })).toBeVisible();
+  await expect(cashier.getByText("TotalRs 500", { exact: true }).first()).toBeVisible();
   await expect(cashier.getByRole("button", { name: "Start preparing" })).toHaveCount(0);
   await cashier.getByRole("button", { name: "Accept" }).click();
   await status(cashier, "Accepted");
@@ -75,6 +38,7 @@ test("an order goes from the customer to the cashier, the kitchen and back, and 
   // The cashier hands it over; the history names who did each step.
   await cashier.reload();
   await cashier.getByRole("button", { name: "Complete" }).click();
+  await cashier.getByRole("dialog", { name: "Cash hasn't been recorded" }).getByRole("button", { name: "Cash received and complete" }).click();
   await status(cashier, "Completed");
   await expect(cashier.getByRole("button", { name: /Accept|Reject|Complete/ })).toHaveCount(0);
   const history = cashier.getByRole("list", { name: "History" });

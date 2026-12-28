@@ -82,3 +82,5 @@ export {
   changeOrderStatus, getStaffOrder, listOrders,
   type OrderQueue, type StaffOrder, type StaffOrderSummary, type OrderStatusChangeInput,
 } from "./orders/staff";
+export { recordCashPayment, recordCashRefund } from "./orders/payments";
+export { getReceipt, type Receipt } from "./orders/receipt";

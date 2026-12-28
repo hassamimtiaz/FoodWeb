@@ -62,7 +62,7 @@ describe("reads", () => {
                          "modifier_groups", "modifier_options", "item_modifier_groups", "media_assets", "branding",
                          "branch_hours", "branch_closures", "branch_order_counters", "orders", "order_items",
                          "order_item_modifiers", "order_status_history", "payments", "order_idempotency_keys",
-                         "order_tracking_tokens", "outbox_events"]) {
+                         "order_tracking_tokens", "outbox_events", "refunds"]) {
       const { rows } = await app.query(`select count(*)::int as n from app.${table}`);
       expect(rows[0].n, table).toBe(0);
     }
@@ -195,10 +195,11 @@ describe("writes", () => {
     })).rejects.toThrow(/foreign key/);
     // An order for B written while acting as A: row-level security refuses.
     await expect(asTenant(A, (db) => db.query(newOrder(B, B_BRANCH, 900004)))).rejects.toThrow(/row-level security/);
-    // Placing only inserts: nobody can rewrite or delete an order, its lines or payments yet.
+    // Nobody can rewrite or delete an order's money: only status, version and payment status
+    // change on orders, and only a payment's status and who/when (staff services, slices 3-4).
     await expect(asTenant(B, (db) => db.query("update app.orders set total_minor = 1"))).rejects.toThrow(/permission denied/);
     await expect(asTenant(B, (db) => db.query("delete from app.orders"))).rejects.toThrow(/permission denied/);
-    await expect(asTenant(B, (db) => db.query("update app.payments set status = 'paid'"))).rejects.toThrow(/permission denied/);
+    await expect(asTenant(B, (db) => db.query("update app.payments set amount_minor = 1"))).rejects.toThrow(/permission denied/);
     await expect(asTenant(B, (db) => db.query("update app.order_tracking_tokens set revoked_at = now()"))).rejects.toThrow(/permission denied/);
   });
 

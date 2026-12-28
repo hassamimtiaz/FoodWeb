@@ -90,3 +90,29 @@ export const QUEUE_TABS: readonly { key: QueueTab; label: string; statuses: read
 /** Front-of-house roles see the customer's phone, email, address and totals; the kitchen doesn't. */
 export const seesCustomerDetails = (permissions: ReadonlySet<Permission>) =>
   permissions.has("order.accept") || permissions.has("order.manage");
+
+// Cash payments (spec 11.6; M4 PAY-001). The order's payment status is `unpaid` until staff
+// confirm the cash arrived, `paid` after, and `refunded` once the cash was given back.
+export type PaymentStatus = "unpaid" | "pending" | "paid" | "partially_refunded" | "refunded" | "failed";
+
+/** Cash can be recorded once the restaurant has taken the order, not before or after it was turned down. */
+export const CASH_RECORDABLE: ReadonlySet<OrderStatus> = new Set(["accepted", "preparing", "ready", "out_for_delivery", "completed"]);
+
+export const canRecordCash = (status: OrderStatus, payment: PaymentStatus, permissions: ReadonlySet<Permission>) =>
+  permissions.has("cash.record") && CASH_RECORDABLE.has(status) && payment !== "paid" && payment !== "refunded";
+
+/** A cancelled order whose cash was kept: the customer is owed it back (spec 11.3). */
+export const refundOwed = (status: OrderStatus, payment: PaymentStatus) => status === "cancelled" && payment === "paid";
+
+/** Recording cash given back is for managers (order.manage), only when a refund is owed. */
+export const canRecordRefund = (status: OrderStatus, payment: PaymentStatus, permissions: ReadonlySet<Permission>) =>
+  permissions.has("order.manage") && refundOwed(status, payment);
+
+export const PAYMENT_LABEL: Record<PaymentStatus, string> = {
+  unpaid: "Cash, not paid yet",
+  pending: "Payment pending",
+  paid: "Paid in cash",
+  partially_refunded: "Partly refunded",
+  refunded: "Refunded in cash",
+  failed: "Payment failed",
+};

@@ -3,25 +3,17 @@ import Link from "next/link";
 import { forbidden } from "next/navigation";
 import { getStaffOrder } from "@repo/core";
 import { formatMoney } from "@repo/core/money";
-import { STATUS_LABEL } from "@repo/core/order-status";
-import { ArrowLeftIcon, Badge, Card, CardHeader } from "@/components/ui";
+import { PAYMENT_LABEL, STATUS_LABEL } from "@repo/core/order-status";
+import { ArrowLeftIcon, Badge, buttonStyles, Card, CardHeader } from "@/components/ui";
 import { pools } from "@/lib/server/db";
 import { handleAppError, requireTenant } from "@/lib/server/session";
 import { AdminShell } from "../../../../_components/admin-shell";
 import { AutoRefresh } from "../auto-refresh";
-import { ago, clock, FULFILLMENT_LABEL, STATUS_TONE } from "../format";
+import { ago, clock, FULFILLMENT_LABEL, paymentBadge, STATUS_TONE } from "../format";
 import { OrderActions } from "./order-actions";
+import { PaymentButtons } from "./payment-panel";
 
 export const metadata: Metadata = { title: "Order", robots: { index: false } };
-
-const PAYMENT_LABEL: Record<string, string> = {
-  unpaid: "Cash, not paid yet",
-  pending: "Payment pending",
-  paid: "Paid",
-  partially_refunded: "Partly refunded",
-  refunded: "Refunded",
-  failed: "Payment failed",
-};
 
 export default async function OrderPage({ params }: PageProps<"/admin/t/[tenantId]/orders/[orderId]">) {
   const { tenantId, orderId } = await params;
@@ -57,6 +49,8 @@ export default async function OrderPage({ params }: PageProps<"/admin/t/[tenantI
           orderId={order.id}
           version={order.version}
           steps={order.steps.map((s) => ({ to: s.to, needsReason: Boolean(s.needsReason) }))}
+          askCash={order.canRecordCash}
+          paid={order.money?.paymentStatus === "paid"}
         />
       </div>
 
@@ -87,7 +81,6 @@ export default async function OrderPage({ params }: PageProps<"/admin/t/[tenantI
                   <div className="flex justify-between text-ink-muted"><dt>Delivery</dt><dd className="tabular-nums">{money(order.money.deliveryMinor)}</dd></div>
                 )}
                 <div className="flex justify-between font-semibold text-ink"><dt>Total</dt><dd className="tabular-nums">{money(order.money.totalMinor)}</dd></div>
-                <div className="flex justify-between text-ink-muted"><dt>Payment</dt><dd>{PAYMENT_LABEL[order.money.paymentStatus] ?? order.money.paymentStatus}</dd></div>
               </dl>
             )}
           </Card>
@@ -101,6 +94,41 @@ export default async function OrderPage({ params }: PageProps<"/admin/t/[tenantI
         </div>
 
         <div className="space-y-6">
+          {order.money && (() => {
+            const badge = paymentBadge(order.status, order.money.paymentStatus);
+            return (
+              <Card>
+                <CardHeader title="Payment" actions={<Badge tone={badge.tone} dot>{badge.label}</Badge>} />
+                <div className="space-y-4 p-5 text-sm">
+                  <dl className="space-y-3">
+                    <div><dt className="text-ink-faint">Total</dt><dd className="text-base font-semibold tabular-nums text-ink">{money(order.money.totalMinor)}</dd></div>
+                    <div><dt className="text-ink-faint">Payment</dt><dd className="text-ink">{PAYMENT_LABEL[order.money.paymentStatus]}</dd></div>
+                    {order.money.paid && (
+                      <div><dt className="text-ink-faint">Cash received</dt><dd className="text-ink">{dateTime(order.money.paid.at)} · {order.money.paid.by}</dd></div>
+                    )}
+                    {order.money.refund && (
+                      <div>
+                        <dt className="text-ink-faint">Cash given back</dt>
+                        <dd className="text-ink">{money(order.money.refund.amountMinor)} · {dateTime(order.money.refund.at)} · {order.money.refund.by}</dd>
+                        <dd className="text-ink-muted">Reason: {order.money.refund.reason}</dd>
+                      </div>
+                    )}
+                  </dl>
+                  <PaymentButtons
+                    tenantId={tenantId}
+                    orderId={order.id}
+                    canRecordCash={order.canRecordCash}
+                    canRecordRefund={order.canRecordRefund}
+                    totalLabel={money(order.money.totalMinor)}
+                  />
+                  <Link href={`/t/${tenantId}/orders/${order.id}/receipt`} className={buttonStyles({ variant: "ghost", block: true })}>
+                    Print receipt
+                  </Link>
+                </div>
+              </Card>
+            );
+          })()}
+
           <Card>
             <CardHeader title="Customer" />
             <dl className="space-y-3 p-5 text-sm">
