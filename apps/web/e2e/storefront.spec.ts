@@ -57,6 +57,8 @@ test("branding editors preview the storefront; other staff get a 403", async ({ 
   await expect(page.getByText("Preview with your draft branding")).toBeVisible();
   await expect(page.getByRole("heading", { level: 1, name: "Test Grill" })).toBeVisible();
   await expect(page.getByRole("article", { name: "Chicken Wrap" })).toBeVisible();
+  // The preview shows the menu without ordering.
+  await expect(page.getByRole("button", { name: /^Add / })).toHaveCount(0);
   await expect(page.getByText("Seasonal (draft)")).toHaveCount(0);
   await page.getByRole("link", { name: "Back to branding" }).click();
   await expect(page).toHaveURL(`${ADMIN}/t/${GRILL}/settings/branding`);

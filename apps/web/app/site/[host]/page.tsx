@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { MAX_QUANTITY_PER_LINE } from "@repo/core";
 import { Card, EmptyState, StoreIcon } from "@/components/ui";
 import { BrandFrame, BrandHeader, StorefrontView } from "../../_storefront/storefront-view";
 import { loadSite } from "./load";
@@ -51,5 +52,5 @@ export default async function StorefrontPage({ params }: PageProps<"/site/[host]
     );
   }
 
-  return <StorefrontView storefront={storefront} imageUrl={mediaUrl} />;
+  return <StorefrontView storefront={storefront} imageUrl={mediaUrl} ordering={{ maxQuantity: MAX_QUANTITY_PER_LINE }} />;
 }

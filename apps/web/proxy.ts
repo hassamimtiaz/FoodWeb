@@ -9,6 +9,7 @@ import { createServerClient } from "@supabase/ssr";
  * The host only picks the surface. Access is checked on the server for every request.
  */
 const INTERNAL = /^\/(admin|platform|site)(\/|$)/;
+const PRIVATE_STOREFRONT = /^\/(checkout|order)(\/|$)/;
 
 export async function proxy(request: NextRequest) {
   const { pathname, search } = request.nextUrl;
@@ -26,7 +27,15 @@ export async function proxy(request: NextRequest) {
   target.search = search;
 
   let response = NextResponse.rewrite(target);
-  if (surface === "site") return response; // storefront is public; no session cookies
+  if (surface === "site") {
+    // Storefront is public: no session cookies. Checkout and order pages carry personal
+    // details or a tracking code: never cached, and no referrer to other sites (spec 11.4).
+    if (PRIVATE_STOREFRONT.test(pathname)) {
+      response.headers.set("Cache-Control", "no-store");
+      response.headers.set("Referrer-Policy", "no-referrer");
+    }
+    return response;
+  }
 
   // Refresh the Supabase session cookie (host-only) on staff surfaces.
   const supabase = createServerClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!, {

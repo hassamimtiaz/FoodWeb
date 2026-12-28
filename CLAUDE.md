@@ -50,7 +50,10 @@ branch price overrides are deferred until deployment. M3 is done otherwise. M4 (
 orders) is in progress. Done: slice 1 (orders tables, cart pricing and guest order placement with
 duplicate protection, per-branch numbers, frozen item copies, cash payment row, tracking code
 and outbox event; `orders/pricing.ts`, `orders/checkout.ts`; no tax, cash only, no delivery
-zones yet). Next: the storefront cart, checkout and tracking pages. Platform MFA is deferred
+zones yet) and slice 2 (storefront cart kept in the browser, checkout page with live quotes,
+order tracking at `/order#<code>` refreshed every 20 seconds, `orders/tracking.ts`; checkout and
+order pages are no-store and no-referrer; in-memory rate limits per server for now). Next: the staff
+order screen (slice 3). Platform MFA is deferred
 by the project owner; it must be built before any production deployment (spec requires
 MFA for platform owners).
 Build one milestone at a time; isolation tests come
@@ -110,7 +113,7 @@ before more tenant features.
 Slug `foodweb`, PKR, Asia/Karachi. Menu: Anda Shami Burger, Shawarma, Shawarma Pocket,
 Shawarma Platter, Wrap, Fries (S/M/L), Chicken Strips (1/3/5 pc), Wings (6 pc), Loaded Fries
 with chicken; Add Ons, Dips and Drinks. Brand colors: mustard, black, white, orange.
-Test fixtures use fictional tenants ("Test Grill", "Test Pizza", "Test Cafe", empty menu, for status and menu-editing tests, and "Test Bakery", in Setting up, for the publish test) with fake data only,
+Test fixtures use fictional tenants ("Test Grill", "Test Pizza", "Test Cafe", empty menu, for status and menu-editing tests, and "Test Bakery", in Setting up, for the publish test, and "Test Diner", open around the clock, for ordering tests) with fake data only,
 never Food Web's real name or menu, so the real business can be onboarded locally.
 
 ## Git

@@ -4,7 +4,7 @@
 import { createHash, randomUUID } from "node:crypto";
 import pg from "pg";
 import { afterAll, describe, expect, it } from "vitest";
-import { createDeploymentRouter, getQuote, placeOrder, resolveSite, type CheckoutInput, type Site } from "../src";
+import { createDeploymentRouter, getOrderByTracking, getQuote, placeOrder, resolveSite, type CheckoutInput, type Site } from "../src";
 
 const url = (user: string) => `postgresql://${user}@127.0.0.1:54322/postgres`;
 const platform = new pg.Pool({ connectionString: url("platform_runtime_login:local-platform-runtime"), max: 2 });
@@ -231,5 +231,40 @@ describe("placing an order", () => {
     expect(placed).toMatchObject({ fulfillment: "pickup", totalMinor: 89000 });
     const { rows: [o] } = await owner.query("select delivery_minor::int as d, fulfillment_snapshot from app.orders where id = $1", [placed.orderId]);
     expect(o).toEqual({ d: 0, fulfillment_snapshot: { branchName: "Main", address: null, note: null } });
+  });
+});
+
+describe("tracking", () => {
+  it("finds the order by its code, with items and timeline but no contact details", async () => {
+    const s = await shop();
+    const placed = await placeOrder(router, s.site, checkout(s));
+    const o = await getOrderByTracking(router, s.site, placed.trackingToken);
+    expect(o).toMatchObject({
+      orderNumber: 1, status: "placed", fulfillment: "delivery", branchName: "Main", currency: "PKR",
+      subtotalMinor: 89000, deliveryMinor: 5000, totalMinor: 94000, paymentStatus: "unpaid",
+      items: [
+        { name: "Fake Burger", variantName: null, options: ["Extra sauce"], quantity: 2, lineTotalMinor: 74000 },
+        { name: "Fake Fries", variantName: "Small", options: ["Ketchup"], quantity: 1, lineTotalMinor: 15000 },
+      ],
+      timeline: [{ status: "placed", at: expect.any(Date) }],
+    });
+    expect(JSON.stringify(o)).not.toMatch(/Fake Customer|\+92|Fake Road/);
+  });
+
+  it("works only on the order's own storefront, and not with a wrong, expired or revoked code", async () => {
+    const s = await shop();
+    const other = await shop();
+    const placed = await placeOrder(router, s.site, checkout(s));
+    const notFound = { code: "NOT_FOUND", message: "Order not found. Check the link you were given." };
+    await expect(getOrderByTracking(router, other.site, placed.trackingToken)).rejects.toMatchObject(notFound);
+    for (const bad of ["", "short", null, 42, `${placed.trackingToken.slice(0, -1)}x`, placed.trackingToken + "a"]) {
+      await expect(getOrderByTracking(router, s.site, bad), String(bad)).rejects.toMatchObject(notFound);
+    }
+    const second = await placeOrder(router, s.site, checkout(s));
+    const hash = (t: string) => createHash("sha256").update(t).digest("hex");
+    await owner.query("update app.order_tracking_tokens set created_at = now() - interval '31 days', expires_at = now() - interval '1 day' where token_hash = $1", [hash(second.trackingToken)]);
+    await expect(getOrderByTracking(router, s.site, second.trackingToken)).rejects.toMatchObject(notFound);
+    await owner.query("update app.order_tracking_tokens set revoked_at = now() where token_hash = $1", [hash(placed.trackingToken)]);
+    await expect(getOrderByTracking(router, s.site, placed.trackingToken)).rejects.toMatchObject(notFound);
   });
 });

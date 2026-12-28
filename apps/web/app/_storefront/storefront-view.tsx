@@ -5,6 +5,8 @@ import { WEEKDAY_NAMES, addDays, localTime, openState } from "@repo/core/hours";
 import { describeSelectionRule } from "@repo/core/menu-rules";
 import { formatMoney } from "@repo/core/money";
 import { cn } from "@/components/ui";
+import { AddToCart } from "./add-to-cart";
+import { CartBar } from "./cart-bar";
 import { FONT_FAMILY } from "./fonts";
 
 // The "modern" storefront template (spec 13.3): configuration-driven, no per-restaurant code.
@@ -56,7 +58,7 @@ function priceText(item: PublicItem, currency: string): string {
   return low === high ? formatMoney(low, currency) : `From ${formatMoney(low, currency)}`;
 }
 
-function ItemCard({ item, currency, imageUrl }: { item: PublicItem; currency: string; imageUrl?: string }) {
+function ItemCard({ item, currency, imageUrl, maxQuantity }: { item: PublicItem; currency: string; imageUrl?: string; maxQuantity?: number }) {
   return (
     <article className={cn("flex gap-4 border border-line bg-surface p-4", !item.available && "opacity-70")} style={corner} aria-label={item.name}>
       <div className="min-w-0 flex-1">
@@ -79,6 +81,9 @@ function ItemCard({ item, currency, imageUrl }: { item: PublicItem; currency: st
             {g.options.map((o) => (o.priceDeltaMinor > 0 ? `${o.name} +${formatMoney(o.priceDeltaMinor, currency)}` : o.name)).join(", ")}
           </p>
         ))}
+        {maxQuantity !== undefined && item.available && (
+          <div className="mt-3"><AddToCart item={item} currency={currency} maxQuantity={maxQuantity} /></div>
+        )}
       </div>
       {imageUrl && (
         // eslint-disable-next-line @next/next/no-img-element
@@ -120,11 +125,13 @@ function Contact({ storefront }: { storefront: Storefront }) {
 }
 
 /** A restaurant's public page: identity, branch status, menu and contact details. */
-export function StorefrontView({ storefront, imageUrl, now = new Date() }: {
+export function StorefrontView({ storefront, imageUrl, now = new Date(), ordering }: {
   storefront: Storefront;
   /** The link for an image id, or undefined to leave the image out. */
   imageUrl: (assetId: string) => string | undefined;
   now?: Date;
+  /** Set on the live storefront: Add buttons and the cart. Left out in the staff preview. */
+  ordering?: { maxQuantity: number };
 }) {
   const { theme, currency, timeZone } = storefront;
   return (
@@ -173,7 +180,7 @@ export function StorefrontView({ storefront, imageUrl, now = new Date() }: {
                 <h2 id={`cat-${c.id}`} className="mb-4 text-xl font-bold">{c.name}</h2>
                 <div className="grid gap-3 md:grid-cols-2">
                   {c.items.map((item) => (
-                    <ItemCard key={item.id} item={item} currency={currency} imageUrl={item.imageAssetId ? imageUrl(item.imageAssetId) : undefined} />
+                    <ItemCard key={item.id} item={item} currency={currency} imageUrl={item.imageAssetId ? imageUrl(item.imageAssetId) : undefined} maxQuantity={ordering?.maxQuantity} />
                   ))}
                 </div>
               </section>
@@ -182,6 +189,7 @@ export function StorefrontView({ storefront, imageUrl, now = new Date() }: {
         )}
       </main>
       <Contact storefront={storefront} />
+      {ordering && <CartBar currency={currency} />}
     </BrandFrame>
   );
 }
