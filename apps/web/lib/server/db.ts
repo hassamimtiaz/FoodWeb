@@ -1,12 +1,13 @@
 import "server-only";
 import {
-  createDeploymentRouter, createResendMailer, type DeploymentRouter, type InviteDeps, type Mailer, type OnboardingDeps,
+  createDeploymentRouter, createResendMailer, createS3Storage, type DeploymentRouter, type InviteDeps, type Mailer,
+  type MediaDeps, type MediaStorage, type OnboardingDeps,
 } from "@repo/core";
 import { createPool, type DbPool } from "@repo/core/db";
 import { serverEnv } from "./env";
 
 // One pool per runtime role per process, reused across requests (and dev reloads).
-const g = globalThis as unknown as { __pools?: { platform: DbPool; router: DeploymentRouter } };
+const g = globalThis as unknown as { __pools?: { platform: DbPool; router: DeploymentRouter }; __storage?: MediaStorage };
 
 export function pools() {
   if (!g.__pools) {
@@ -36,4 +37,16 @@ function mailer(): Mailer | null {
 export function inviteDeps(): InviteDeps {
   const env = serverEnv();
   return { platform: pools().platform, mailer: mailer(), adminUrl: env.ADMIN_URL, productName: env.PRODUCT_NAME };
+}
+
+/** Uploads and view links for business media: this deployment's private bucket (ADR-021). */
+export function mediaDeps(): MediaDeps {
+  if (!g.__storage) {
+    const env = serverEnv();
+    g.__storage = createS3Storage({
+      endpoint: env.STORAGE_S3_ENDPOINT, region: env.STORAGE_S3_REGION, bucket: env.STORAGE_BUCKET,
+      accessKeyId: env.STORAGE_S3_ACCESS_KEY_ID, secretAccessKey: env.STORAGE_S3_SECRET_ACCESS_KEY,
+    });
+  }
+  return { router: pools().router, storage: g.__storage };
 }

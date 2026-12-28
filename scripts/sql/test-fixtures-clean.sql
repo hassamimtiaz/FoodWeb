@@ -31,6 +31,7 @@ delete from app.modifier_options where tenant_id in (select id from test_tenants
 delete from app.modifier_groups where tenant_id in (select id from test_tenants);
 delete from app.item_variants where tenant_id in (select id from test_tenants);
 delete from app.menu_items where tenant_id in (select id from test_tenants);
+delete from app.media_assets where tenant_id in (select id from test_tenants);
 delete from app.categories where tenant_id in (select id from test_tenants);
 delete from app.branches where tenant_id in (select id from test_tenants);
 delete from app.business_settings where tenant_id in (select id from test_tenants);

@@ -1,11 +1,11 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { getAdminMenu, getBusinessSettings, type AdminMenuEntry } from "@repo/core";
+import { getAdminMenu, getBusinessSettings, viewUrls, type AdminMenuEntry } from "@repo/core";
 import { formatMoney } from "@repo/core/money";
 import {
   Badge, Card, CardHeader, EmptyState, MenuBookIcon, PageHeader, PlusIcon, StatCard, buttonStyles, type Tone,
 } from "@/components/ui";
-import { pools } from "@/lib/server/db";
+import { mediaDeps, pools } from "@/lib/server/db";
 import { handleAppError, requireTenant } from "@/lib/server/session";
 import { AdminShell } from "../../../_components/admin-shell";
 import { ArchiveCategoryButton, AvailabilityButton, CategoryDialogButton, MoveButtons } from "./menu-controls";
@@ -25,6 +25,17 @@ function priceText(item: AdminMenuEntry, currency: string): string {
   return low === high ? formatMoney(low, currency) : `${formatMoney(low, currency)} – ${formatMoney(high, currency)}`;
 }
 
+/** A small square photo, or an empty tile so names stay aligned. */
+function Thumbnail({ url }: { url?: string }) {
+  return (
+    <span className="grid size-10 shrink-0 place-items-center overflow-hidden rounded-control border border-line bg-subtle">
+      {/* Plain <img>: the signed link is short-lived and can't go through image optimization. */}
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      {url && <img src={url} alt="" className="size-full object-cover" />}
+    </span>
+  );
+}
+
 export default async function MenuPage({ params }: PageProps<"/admin/t/[tenantId]/menu">) {
   const { tenantId } = await params;
   const ctx = await requireTenant(tenantId, `/t/${tenantId}/menu`);
@@ -33,6 +44,8 @@ export default async function MenuPage({ params }: PageProps<"/admin/t/[tenantId
     getBusinessSettings(pools().router, ctx),
   ]).catch(handleAppError);
   const canEdit = ctx.permissions.has("menu.manage");
+  const photoIds = categories.flatMap((c) => c.items.flatMap((i) => (i.imageAssetId ? [i.imageAssetId] : [])));
+  const photos = await viewUrls(mediaDeps(), ctx, photoIds).catch(handleAppError);
 
   const items = categories.flatMap((c) => c.items.map((i) => ({ ...i, categoryPublished: c.published })));
   const live = items.filter((i) => i.categoryPublished && i.published && i.available).length;
@@ -123,6 +136,9 @@ export default async function MenuPage({ params }: PageProps<"/admin/t/[tenantId
                           return (
                             <tr key={item.id} className="transition-colors hover:bg-hover">
                               <td className="px-5 py-3.5">
+                                <div className="flex items-center gap-3">
+                                <Thumbnail url={item.imageAssetId ? photos.get(item.imageAssetId) : undefined} />
+                                <div className="min-w-0">
                                 {canEdit ? (
                                   <Link href={`/t/${tenantId}/menu/items/${item.id}`} className="font-medium text-ink hover:text-accent hover:underline">
                                     {item.name}
@@ -134,6 +150,8 @@ export default async function MenuPage({ params }: PageProps<"/admin/t/[tenantId
                                 {item.modifierGroups.length > 0 && (
                                   <p className="mt-0.5 text-xs text-ink-faint">Options: {item.modifierGroups.map((g) => g.name).join(" · ")}</p>
                                 )}
+                                </div>
+                                </div>
                               </td>
                               <td className="whitespace-nowrap px-5 py-3.5 text-right tabular-nums text-ink">
                                 {priceText(item, settings.currency)}

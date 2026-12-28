@@ -34,7 +34,7 @@ export default async function NewItemPage({ params, searchParams }: PageProps<"/
           </div>
         </Card>
       ) : (
-        <ItemForm tenantId={tenantId} item={null} categories={categories} groups={groupChoices(groups)} defaultCategoryId={preselected} currency={settings.currency} />
+        <ItemForm tenantId={tenantId} item={null} photo={null} categories={categories} groups={groupChoices(groups)} defaultCategoryId={preselected} currency={settings.currency} />
       )}
     </EditorFrame>
   );

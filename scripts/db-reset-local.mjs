@@ -29,6 +29,9 @@ if (password.length < 8 || /['\\]/.test(password)) {
 }
 
 execFileSync("pnpm", ["exec", "supabase", "db", "reset", "--no-seed"], { stdio: "inherit" });
+// The reset empties Storage's tables too: recreate the buckets declared in supabase/config.jsonc
+// (the CLI targets the local stack unless told --remote).
+execFileSync("pnpm", ["exec", "supabase", "seed", "buckets"], { stdio: "inherit" });
 psqlFile("scripts/sql/local-runtime-logins.sql");
 psqlFile("scripts/sql/local-deployment.sql");
 psqlFile("scripts/sql/local-platform-owner.sql", { owner_email: email, owner_password: password });

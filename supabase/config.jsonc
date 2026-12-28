@@ -135,15 +135,16 @@
     // The maximum file size allowed (e.g. "5MB", "500KB").
     "file_size_limit": "50MiB",
 
-    // Uncomment to configure local storage buckets
-    // "buckets": {
-    //   "images": {
-    //     "public": false,
-    //     "file_size_limit": "50MiB",
-    //     "allowed_mime_types": ["image/png", "image/jpeg"],
-    //     "objects_path": "./images"
-    //   }
-    // },
+    // Private bucket for business media (ADR-021). Only the server reaches it, through the
+    // storage adapter in packages/core; browsers get short-lived signed links for one file.
+    // Production: create the same bucket by hand (docs/runbooks/media-storage.md).
+    "buckets": {
+      "media": {
+        "public": false,
+        "file_size_limit": "5MiB",
+        "allowed_mime_types": ["image/jpeg", "image/png", "image/webp"]
+      }
+    },
 
     // Allow connections via S3 compatible clients
     "s3_protocol": {

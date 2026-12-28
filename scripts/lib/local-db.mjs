@@ -30,3 +30,13 @@ export function psqlFile(file, vars = {}) {
     { input: readFileSync(new URL(`../../${file}`, import.meta.url)), stdio: ["pipe", "inherit", "inherit"] },
   );
 }
+
+/** Runs a SQL file in the local database container and returns its rows as text lines. */
+export function psqlLines(file) {
+  const out = execFileSync(
+    "docker",
+    ["exec", "-i", `supabase_db_${projectId}`, "psql", "-U", "postgres", "-d", "postgres", "-q", "-t", "-A", "-v", "ON_ERROR_STOP=1"],
+    { input: readFileSync(new URL(`../../${file}`, import.meta.url)), encoding: "utf8", stdio: ["pipe", "pipe", "inherit"] },
+  );
+  return out.split("\n").map((l) => l.trim()).filter(Boolean);
+}

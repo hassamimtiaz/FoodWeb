@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import path from "node:path";
 import { expect, test, type Page } from "@playwright/test";
 import { ADMIN } from "./hosts";
 
@@ -214,4 +215,47 @@ test("an owner can't open another business's option group", async ({ page }) => 
   await signIn(page, "owner.cafe@example.test", `/t/${CAFE}/menu`);
   await expect(page.getByRole("heading", { name: "Menu", exact: true })).toBeVisible();
   expect((await page.goto(`${ADMIN}/t/${CAFE}/menu/options/00000000-0000-4000-9200-0000000000b1`))?.status()).toBe(404);
+});
+
+test("an owner uploads, sees, replaces and removes an item photo; disguised files are refused", async ({ page }) => {
+  const suffix = randomUUID().slice(0, 6);
+  const category = `Photos ${suffix}`;
+  const item = `Burger ${suffix}`;
+  const photoFile = path.join(__dirname, "fixtures", "photo.jpg");
+
+  await signIn(page, "owner.cafe@example.test", `/t/${CAFE}/menu`);
+  await page.getByRole("button", { name: "Add category" }).first().click();
+  await page.getByRole("dialog").getByLabel("Name").fill(category);
+  await page.getByRole("dialog").getByRole("button", { name: "Add category" }).click();
+  const region = page.getByRole("region", { name: category });
+  await region.getByRole("link", { name: `Add item to ${category}` }).click();
+  await page.getByLabel("Name", { exact: true }).fill(item);
+  await basePrice(page).fill("700");
+
+  // A script named .jpg is refused by its contents, on the server.
+  await page.getByLabel("Upload photo").setInputFiles({ name: "evil.jpg", mimeType: "image/jpeg", buffer: Buffer.from("<script>alert(1)</script>") });
+  await expect(page.getByText("Use a JPEG, PNG or WebP photo.")).toBeVisible();
+  await expect(page.getByRole("img", { name: "Item photo" })).toHaveCount(0);
+
+  // A real photo uploads, previews and is saved with the item.
+  await page.getByLabel("Upload photo").setInputFiles(photoFile);
+  await expect(page.getByRole("img", { name: "Item photo" })).toBeVisible();
+  await expect(page.getByText("Replace photo")).toBeVisible();
+  await page.getByRole("button", { name: "Add item" }).click();
+  await expect(page).toHaveURL(`${ADMIN}/t/${CAFE}/menu`);
+  const row = region.getByRole("row", { name: new RegExp(item) });
+  await expect(row.locator("img")).toBeVisible();
+  // The thumbnail really loads (signed link to the private bucket).
+  await expect.poll(() => row.locator("img").evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
+
+  // Replace, then remove.
+  await row.getByRole("link", { name: item }).click();
+  await expect(page.getByRole("img", { name: "Item photo" })).toBeVisible();
+  await page.getByLabel("Replace photo").setInputFiles(photoFile);
+  await expect(page.getByText("Uploading…")).toHaveCount(0);
+  await page.getByRole("button", { name: "Remove photo" }).click();
+  await expect(page.getByText("No photo")).toBeVisible();
+  await page.getByRole("button", { name: "Save changes" }).click();
+  await expect(page).toHaveURL(`${ADMIN}/t/${CAFE}/menu`);
+  await expect(row.locator("img")).toHaveCount(0);
 });

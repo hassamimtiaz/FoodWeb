@@ -11,6 +11,7 @@ import {
   SelectField, SpinnerIcon, TextAreaField, XIcon, buttonStyles,
 } from "@/components/ui";
 import { archiveItemAction, saveItemAction, type ItemFormState } from "../actions";
+import { PhotoField, type PhotoValue } from "./photo-field";
 
 const MAX_SIZES = 20;
 
@@ -20,9 +21,11 @@ export type GroupChoice = { id: string; name: string; rule: string };
 type SizeRow = { key: string; id?: string; name: string; price: string; enabled: boolean };
 
 /** Add or edit one item with its sizes. Inputs are controlled, so typed values survive a failed save. */
-export function ItemForm({ tenantId, item, categories, groups, defaultCategoryId, currency }: {
+export function ItemForm({ tenantId, item, photo, categories, groups, defaultCategoryId, currency }: {
   tenantId: string;
   item: AdminMenuEntry | null;
+  /** The item's current photo with a short-lived view link, or null. */
+  photo: PhotoValue;
   categories: CategoryOption[];
   groups: GroupChoice[];
   defaultCategoryId?: string;
@@ -55,6 +58,7 @@ export function ItemForm({ tenantId, item, categories, groups, defaultCategoryId
   const formRef = useRef<HTMLFormElement>(null);
   const [groupIds, setGroupIds] = useState<string[]>(() => (item?.modifierGroups ?? []).map((g) => g.id));
   const [groupToAdd, setGroupToAdd] = useState("");
+  const [uploading, setUploading] = useState(false);
 
   useEffect(() => {
     if (state.redirectTo) {
@@ -116,6 +120,13 @@ export function ItemForm({ tenantId, item, categories, groups, defaultCategoryId
             error={errors.description} maxLength={500} className="sm:col-span-2"
             hint="Shown to customers under the item name."
           />
+        </div>
+      </Card>
+
+      <Card>
+        <CardHeader title="Photo" description="Optional. Shown to customers next to the item." />
+        <div className="p-5">
+          <PhotoField tenantId={tenantId} initial={photo} error={errors.imageAssetId} onBusyChange={setUploading} />
         </div>
       </Card>
 
@@ -251,7 +262,7 @@ export function ItemForm({ tenantId, item, categories, groups, defaultCategoryId
         <div>{item && <ArchiveItemButton tenantId={tenantId} item={item} />}</div>
         <div className="flex gap-2">
           <Link href={menuHref} className={buttonStyles({ variant: "ghost" })}>Cancel</Link>
-          <Button type="submit" disabled={pending}>
+          <Button type="submit" disabled={pending || uploading}>
             {pending && <SpinnerIcon />}
             {pending ? "Saving…" : item ? "Save changes" : "Add item"}
           </Button>

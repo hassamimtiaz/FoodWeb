@@ -6,7 +6,7 @@ The product name will change: never hardcode a brand in code; brands come from t
 ## Source of truth
 
 1. `docs/architecture/Restaurant-SaaS-Technical-Specification.md` (the spec)
-2. `docs/adr/`: decisions that add to or change the spec. ADR-015 to ADR-020 matter most today:
+2. `docs/adr/`: decisions that add to or change the spec. ADR-015 to ADR-021 matter most today:
    - **ADR-015:** no NestJS yet. Next.js server code is the backend, but all business logic
      and SQL live in `packages/core` (no Next.js imports there), so NestJS can wrap it later.
    - **ADR-016:** one migration folder; each migration touches one plane, named
@@ -17,6 +17,10 @@ The product name will change: never hardcode a brand in code; brands come from t
      semantic color tokens only, no raw colors, light and dark themes.
    - **ADR-020:** invitation emails go straight to Resend (no outbox yet) and never to
      reserved test domains; email config is `RESEND_API_KEY`, `EMAIL_FROM`, `ADMIN_URL`.
+   - **ADR-021:** media lives in a private Supabase Storage bucket (`media`), reached only
+     through `packages/core/src/media/storage.ts` with S3 access keys (`STORAGE_S3_*`), never
+     the service-role key. The server picks every object key under `tenants/{tenant}/` and
+     checks and re-encodes uploads with `sharp`.
 
 Never change the data model or a security rule silently. If the spec doesn't fit, write an ADR.
 
@@ -33,8 +37,9 @@ and archive a business in one audited service; platform audit log page). M3 (bra
 domains, menu, storefront) is in progress. Done: slice 1 (menu management in the restaurant
 admin: categories, items and sizes in `packages/core/src/catalog/manage.ts`; sold-out
 switch, reorder, archive) and slice 2 (option groups such as dips and add-ons, with min/max
-choices, linked to items; `catalog/modifiers.ts`). Next: item photos and branding, then
-hours, storefront and the publish checklist. Platform MFA is deferred
+choices, linked to items; `catalog/modifiers.ts`) and slice 3 (uploads and item photos;
+ADR-021). Next: branding (logo, colours, contact details, draft and publish), then hours,
+storefront and the publish checklist. Platform MFA is deferred
 by the project owner; it must be built before any production deployment (spec requires
 MFA for platform owners).
 Build one milestone at a time; isolation tests come

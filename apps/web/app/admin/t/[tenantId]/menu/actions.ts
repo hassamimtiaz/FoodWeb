@@ -1,12 +1,12 @@
 "use server";
 
 import {
-  archiveCategory, archiveMenuItem, archiveModifierGroup, createCategory, isAppError, moveCategory, moveMenuItem,
-  requireTenantAccess, saveMenuItem, saveModifierGroup, setItemAvailability, updateCategory,
+  archiveCategory, archiveMenuItem, archiveModifierGroup, createCategory, finishUpload, isAppError, moveCategory, moveMenuItem,
+  requireTenantAccess, saveMenuItem, saveModifierGroup, setItemAvailability, startUpload, updateCategory,
   type ModifierOptionInput, type MoveDirection, type TenantContext, type VariantInput,
 } from "@repo/core";
 import { parseMoney, parseMoneyDelta } from "@repo/core/money";
-import { pools } from "@/lib/server/db";
+import { mediaDeps, pools } from "@/lib/server/db";
 import { getPrincipal } from "@/lib/server/session";
 
 // No redirect() here (ADR-018): actions return where to go and the client navigates.
@@ -103,6 +103,7 @@ export async function saveItemAction(
         available: form.get("available") === "on",
         variants,
         modifierGroupIds: form.getAll("modifierGroupIds").map((v) => String(v).slice(0, 36)).slice(0, 50),
+        imageAssetId: text("imageAssetId", 36) || null,
       });
       return { redirectTo: `/t/${tenantId}/menu` };
     },
@@ -189,5 +190,31 @@ export async function archiveGroupAction(tenantId: string, groupId: string): Pro
     tenantId,
     async (ctx) => (await archiveModifierGroup(pools().router, ctx, groupId), { redirectTo: `/t/${tenantId}/menu/options` }),
     (e) => ({ error: e.message }),
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Photos (ADR-021): the browser uploads straight to Storage with a one-time link
+// ---------------------------------------------------------------------------
+
+export type PhotoUploadStart = ActionResult & { assetId?: string; uploadUrl?: string; contentType?: string };
+export type PhotoUploadDone = ActionResult & { assetId?: string; url?: string };
+
+export async function startPhotoUploadAction(tenantId: string, file: { contentType: string; byteSize: number }): Promise<PhotoUploadStart> {
+  return asMember<PhotoUploadStart>(
+    tenantId,
+    async (ctx) => startUpload(mediaDeps(), ctx, "menu", { contentType: String(file.contentType).slice(0, 100), byteSize: Number(file.byteSize) }),
+    (e) => ({ error: e.fields?.file ?? e.message }),
+  );
+}
+
+export async function finishPhotoUploadAction(tenantId: string, assetId: string): Promise<PhotoUploadDone> {
+  return asMember<PhotoUploadDone>(
+    tenantId,
+    async (ctx) => {
+      const ready = await finishUpload(mediaDeps(), ctx, String(assetId).slice(0, 36));
+      return { assetId: ready.assetId, url: ready.url };
+    },
+    (e) => ({ error: e.fields?.file ?? e.message }),
   );
 }

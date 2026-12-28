@@ -47,7 +47,7 @@ const group = (overrides: Partial<ModifierGroupInput> = {}): ModifierGroupInput 
 });
 const item = (modifierGroupIds: string[], overrides: Partial<MenuItemInput> = {}): MenuItemInput => ({
   categoryId: category, name: `Fries ${tag()}`, description: "", basePriceMinor: 25000, published: true, available: true,
-  variants: [], modifierGroupIds, ...overrides,
+  variants: [], modifierGroupIds, imageAssetId: null, ...overrides,
 });
 const fieldsOf = (p: Promise<unknown>) => p.then(() => null, (e) => e.fields ?? e.code);
 

@@ -25,6 +25,13 @@ const schema = z.object({
   // to copy instead of emailed. Required in staging and production.
   RESEND_API_KEY: optional(z.string().trim().min(1)),
   EMAIL_FROM: optional(z.string().trim().min(3).max(200)),
+  // Media storage (ADR-021): the deployment's Supabase Storage through its S3 endpoint, with
+  // S3 access keys (file storage only; never the service-role key). Server only.
+  STORAGE_S3_ENDPOINT: z.url(),
+  STORAGE_S3_REGION: z.string().trim().min(1),
+  STORAGE_S3_ACCESS_KEY_ID: z.string().trim().min(1),
+  STORAGE_S3_SECRET_ACCESS_KEY: z.string().trim().min(1),
+  STORAGE_BUCKET: z.string().trim().regex(/^[a-z0-9-]{3,63}$/).default("media"),
 });
 
 let cached: z.infer<typeof schema> | undefined;
@@ -49,6 +56,7 @@ export function serverEnv() {
     }
     if (env.APP_ENV !== "development") {
       if (admin.protocol !== "https:") throw new Error("ADMIN_URL must use https outside development.");
+      if (new URL(env.STORAGE_S3_ENDPOINT).protocol !== "https:") throw new Error("STORAGE_S3_ENDPOINT must use https outside development.");
       if (!env.RESEND_API_KEY || !env.EMAIL_FROM) {
         throw new Error("RESEND_API_KEY and EMAIL_FROM are required outside development.");
       }
