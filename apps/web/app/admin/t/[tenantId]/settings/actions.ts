@@ -1,10 +1,11 @@
 "use server";
 
 import {
-  finishUpload, isAppError, publishBranding, requireTenantAccess, saveBrandingDraft, saveContactDetails, startUpload,
-  type TenantContext,
+  finishUpload, isAppError, publishBranding, requireTenantAccess, retryDelivery, saveBrandingDraft, saveContactDetails,
+  saveNotificationSettings, startUpload, type TenantContext,
 } from "@repo/core";
 import { mediaDeps, pools } from "@/lib/server/db";
+import { sendNotificationsSoon } from "@/lib/server/outbox";
 import { getPrincipal } from "@/lib/server/session";
 
 // No redirect() here (ADR-018). The core services check membership and `branding.manage`;
@@ -15,6 +16,8 @@ export type ActionResult = { error?: string; fields?: Fields };
 export type BrandingFormState = ActionResult & { savedRevision?: number; savedAt?: number };
 export type PublishState = ActionResult & { publishedRevision?: number };
 export type ContactFormState = ActionResult & { savedAt?: number };
+export type NotificationsFormState = ActionResult & { savedAt?: number };
+export type RetryResult = ActionResult & { ok?: true };
 export type LogoUploadStart = ActionResult & { assetId?: string; uploadUrl?: string };
 export type LogoUploadDone = ActionResult & { assetId?: string; url?: string };
 
@@ -91,4 +94,24 @@ export async function finishLogoUploadAction(tenantId: string, assetId: string):
     },
     (e) => ({ error: e.fields?.file ?? e.message }),
   );
+}
+
+// Order notifications (ADR-022): alert addresses, the customer email switch, and retrying an
+// email that failed.
+export async function saveNotificationsAction(tenantId: string, _prev: NotificationsFormState, form: FormData): Promise<NotificationsFormState> {
+  return asMember<NotificationsFormState>(tenantId, async (ctx) => {
+    await saveNotificationSettings(pools().router, ctx, {
+      orderAlertEmails: form.getAll("orderAlertEmail").slice(0, 10).map((v) => String(v).slice(0, 300)),
+      customerEmailsEnabled: form.get("customerEmails") === "on",
+    });
+    return { savedAt: Date.now() };
+  });
+}
+
+export async function retryDeliveryAction(tenantId: string, deliveryId: string): Promise<RetryResult> {
+  return asMember<RetryResult>(tenantId, async (ctx) => {
+    await retryDelivery(pools().router, ctx, String(deliveryId).slice(0, 36));
+    sendNotificationsSoon(ctx.tenantId);
+    return { ok: true };
+  });
 }

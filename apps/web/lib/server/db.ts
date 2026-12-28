@@ -1,7 +1,7 @@
 import "server-only";
 import {
   createDeploymentRouter, createResendMailer, createS3Storage, type DeploymentRouter, type InviteDeps, type Mailer,
-  type MediaDeps, type MediaStorage, type OnboardingDeps,
+  type MediaDeps, type MediaStorage, type OnboardingDeps, type OutboxDeps,
 } from "@repo/core";
 import { createPool, type DbPool } from "@repo/core/db";
 import { serverEnv } from "./env";
@@ -49,4 +49,11 @@ export function mediaDeps(): MediaDeps {
     });
   }
   return { router: pools().router, storage: g.__storage };
+}
+
+/** Order notifications (ADR-022): this deployment's businesses, sent through Resend when set up. */
+export function outboxDeps(): OutboxDeps {
+  const env = serverEnv();
+  const { platform, router } = pools();
+  return { platform, router, deploymentId: env.APP_DEPLOYMENT_ID, mailer: mailer(), adminUrl: env.ADMIN_URL };
 }

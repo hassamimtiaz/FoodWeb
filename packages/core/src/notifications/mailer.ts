@@ -10,9 +10,27 @@ export type EmailMessage = {
   text: string;
   /** Sent to the provider so a repeated attempt doesn't send twice. */
   idempotencyKey?: string;
+  /** Display name for the sender, e.g. the restaurant's brand. The address stays EMAIL_FROM's. */
+  fromName?: string;
+  replyTo?: string;
 };
 
-export type SendResult = { sent: true } | { sent: false; reason: string };
+/** `retryable`: worth trying again later (provider busy or unreachable), not a refusal. */
+export type SendResult = { sent: true; id?: string } | { sent: false; reason: string; retryable?: boolean };
+
+/** A display name safe to put in a From header: no quotes, brackets or line breaks. */
+export function senderName(name: string): string {
+  // eslint-disable-next-line no-control-regex
+  return name.replace(/[\u0000-\u001F\u007F"<>\\]/g, "").replace(/\s+/g, " ").trim().slice(0, 60);
+}
+
+/** `Name <address>` from EMAIL_FROM's address and a new display name. */
+export function withSenderName(from: string, name: string | undefined): string {
+  const clean = name ? senderName(name) : "";
+  if (!clean) return from;
+  const address = /<([^<>]+)>\s*$/.exec(from)?.[1] ?? from.trim();
+  return `"${clean}" <${address}>`;
+}
 
 export interface Mailer {
   send(message: EmailMessage): Promise<SendResult>;
@@ -53,18 +71,23 @@ export function createResendMailer(options: { apiKey: string; from: string; fetc
             ...(message.idempotencyKey ? { "Idempotency-Key": message.idempotencyKey } : {}),
           },
           body: JSON.stringify({
-            from: options.from,
+            from: withSenderName(options.from, message.fromName),
             to: [message.to],
+            ...(message.replyTo ? { reply_to: message.replyTo } : {}),
             subject: message.subject,
             html: message.html,
             text: message.text,
           }),
           signal: AbortSignal.timeout(10_000),
         });
-        if (res.ok) return { sent: true };
-        return { sent: false, reason: `Email provider refused the message (HTTP ${res.status}).` };
+        if (res.ok) {
+          const body = (await res.json().catch(() => null)) as { id?: unknown } | null;
+          return { sent: true, id: typeof body?.id === "string" ? body.id.slice(0, 200) : undefined };
+        }
+        const retryable = res.status === 429 || res.status >= 500;
+        return { sent: false, reason: `Email provider refused the message (HTTP ${res.status}).`, retryable };
       } catch {
-        return { sent: false, reason: "Couldn't reach the email provider." };
+        return { sent: false, reason: "Couldn't reach the email provider.", retryable: true };
       }
     },
   });

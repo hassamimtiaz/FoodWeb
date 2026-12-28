@@ -8,6 +8,7 @@ import { AdminShell } from "../../../_components/admin-shell";
 const TABS = [
   { key: "branding", label: "Branding", path: "/settings/branding" },
   { key: "contact", label: "Contact details", path: "/settings/contact" },
+  { key: "notifications", label: "Notifications", path: "/settings/notifications" },
 ] as const;
 
 /** Settings pages need `branding.manage` (owner, admin); the core checks again. */

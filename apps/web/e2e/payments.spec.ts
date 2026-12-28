@@ -117,6 +117,8 @@ test("front-of-house staff print a receipt; the kitchen can't open it", async ({
   await status(cashier, "New");
   const orderPath = new URL(cashier.url()).pathname;
   await cashier.getByRole("link", { name: "Print receipt" }).click();
+  // Only this test opens the receipt, so in `next dev` it pays the page's first compile.
+  await expect(cashier).toHaveURL(/\/receipt$/, { timeout: 15_000 });
 
   const receipt = cashier.getByRole("article", { name: /^Receipt for order #\d+$/ });
   await expect(receipt.getByRole("heading", { name: "Test Diner" })).toBeVisible();

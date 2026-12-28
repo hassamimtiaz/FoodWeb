@@ -6,6 +6,7 @@ import {
   type OrderingState, type Quote, type TrackedOrder,
 } from "@repo/core";
 import { pools } from "@/lib/server/db";
+import { sendNotificationsSoon } from "@/lib/server/outbox";
 import { allow } from "@/lib/server/rate-limit";
 
 // Public storefront actions (no sign-in). The business always comes from the request's own
@@ -59,6 +60,8 @@ export async function placeOrderAction(input: unknown): Promise<PlaceResult> {
   if (!allow(`order:${site.tenantId}:${visitor}`, 10)) return { error: BUSY, code: "RATE_LIMITED" };
   try {
     const placed = await placeOrder(pools().router, site, input);
+    // The staff alert and the customer's confirmation go out after this response.
+    sendNotificationsSoon(site.tenantId);
     return { placed: { orderNumber: placed.orderNumber, trackingToken: placed.trackingToken } };
   } catch (e) {
     if (e instanceof QuoteChangedError) return { error: e.message, code: e.code, quote: e.quote };

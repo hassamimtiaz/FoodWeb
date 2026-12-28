@@ -34,6 +34,7 @@ delete from app.refunds where tenant_id in (select id from test_tenants);
 delete from app.payments where tenant_id in (select id from test_tenants);
 delete from app.order_tracking_tokens where tenant_id in (select id from test_tenants);
 delete from app.order_idempotency_keys where tenant_id in (select id from test_tenants);
+delete from app.notification_deliveries where tenant_id in (select id from test_tenants);
 delete from app.outbox_events where tenant_id in (select id from test_tenants);
 delete from app.orders where tenant_id in (select id from test_tenants);
 delete from app.branch_order_counters where tenant_id in (select id from test_tenants);

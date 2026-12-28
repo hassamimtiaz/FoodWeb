@@ -13,3 +13,4 @@ change those. When a record replaces part of the specification, it says so.
 | [019](019-design-system-and-themes.md) | One token-based design system, light and dark themes | Accepted |
 | [020](020-invite-email-delivery.md) | Owner invitations sent directly through Resend until the outbox exists | Accepted, temporary |
 | [021](021-media-storage.md) | Business media in a private Supabase Storage bucket, reached with S3 access keys | Accepted |
+| [022](022-outbox-worker-in-nextjs.md) | The outbox worker runs inside the Next.js app, as app_runtime, until NestJS | Accepted, temporary |

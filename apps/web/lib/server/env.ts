@@ -32,6 +32,9 @@ const schema = z.object({
   STORAGE_S3_ACCESS_KEY_ID: z.string().trim().min(1),
   STORAGE_S3_SECRET_ACCESS_KEY: z.string().trim().min(1),
   STORAGE_BUCKET: z.string().trim().regex(/^[a-z0-9-]{3,63}$/).default("media"),
+  // Shared secret for the scheduled outbox run (POST /internal/outbox on the admin host,
+  // ADR-022). Optional in development (the route is then off); required elsewhere.
+  WORKER_SECRET: optional(z.string().trim().min(32, "at least 32 characters")),
 });
 
 let cached: z.infer<typeof schema> | undefined;
@@ -60,6 +63,7 @@ export function serverEnv() {
       if (!env.RESEND_API_KEY || !env.EMAIL_FROM) {
         throw new Error("RESEND_API_KEY and EMAIL_FROM are required outside development.");
       }
+      if (!env.WORKER_SECRET) throw new Error("WORKER_SECRET is required outside development.");
     }
     if (!!env.RESEND_API_KEY !== !!env.EMAIL_FROM) {
       throw new Error("Set both RESEND_API_KEY and EMAIL_FROM, or neither.");

@@ -6,7 +6,7 @@ The product name will change: never hardcode a brand in code; brands come from t
 ## Source of truth
 
 1. `docs/architecture/Restaurant-SaaS-Technical-Specification.md` (the spec)
-2. `docs/adr/`: decisions that add to or change the spec. ADR-015 to ADR-021 matter most today:
+2. `docs/adr/`: decisions that add to or change the spec. ADR-015 to ADR-022 matter most today:
    - **ADR-015:** no NestJS yet. Next.js server code is the backend, but all business logic
      and SQL live in `packages/core` (no Next.js imports there), so NestJS can wrap it later.
    - **ADR-016:** one migration folder; each migration touches one plane, named
@@ -21,6 +21,9 @@ The product name will change: never hardcode a brand in code; brands come from t
      through `packages/core/src/media/storage.ts` with S3 access keys (`STORAGE_S3_*`), never
      the service-role key. The server picks every object key under `tenants/{tenant}/` and
      checks and re-encodes uploads with `sharp`.
+   - **ADR-022:** the outbox worker (`packages/core/src/notifications/outbox.ts`) runs inside the
+     Next.js app: after each order change with `after()`, and on a schedule through the admin
+     host's `/internal/outbox` (needs `WORKER_SECRET`), as `app_runtime` one business at a time.
 
 Never change the data model or a security rule silently. If the spec doesn't fit, write an ADR.
 
@@ -59,7 +62,12 @@ expected version, history and outbox event; kitchen sees no customer contact or 
 slice 4 (cash payments in `orders/payments.ts`: staff with `cash.record` mark the full total
 received, safe to repeat; cancelling a paid order must say whether the cash was given back, and
 an `app.refunds` row records it, managers only; printable receipt from the order's copies,
-`orders/receipt.ts`). Next: order notifications through the outbox (slice 5). Platform MFA is deferred
+`orders/receipt.ts`) and slice 5 (order notifications through the outbox, ADR-022: `runOutbox` in
+`notifications/outbox.ts` claims events with a lease, emails a new-order alert to up to three
+addresses and the customer's updates through Resend, retries with backoff, gives up after 6 tries;
+runs after each order change with `after()` and on a schedule via the admin host's `/internal/outbox`
+with `WORKER_SECRET`; `pnpm worker` locally; failed emails and Retry on Settings → Notifications).
+Next: the sales report and the M4 end-to-end checks (slice 6). Platform MFA is deferred
 by the project owner; it must be built before any production deployment (spec requires
 MFA for platform owners).
 Build one milestone at a time; isolation tests come
@@ -87,6 +95,7 @@ before more tenant features.
   (`scripts/sql/test-fixtures.sql`) before a run and remove them after
   (`test-fixtures-clean.sql`). Test accounts end in `@example.test`; don't use that
   domain for real accounts. Don't run both suites at the same time.
+- `pnpm worker`: with `pnpm dev` running, retries order notifications every 15 seconds (ADR-022)
 - `pnpm test:db`: database safety tests (local stack must be running)
 - `pnpm test:e2e`: browser tests (Chrome). If `pnpm dev` is already running, add `E2E_PORT=3000`;
   Next.js allows one dev server per app folder

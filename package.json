@@ -20,7 +20,8 @@
     "db:status": "supabase migration list --remote",
     "db:check": "supabase db push --remote --dry-run",
     "db:push": "supabase db push --remote",
-    "test:e2e": "pnpm --filter @repo/web test:e2e"
+    "test:e2e": "pnpm --filter @repo/web test:e2e",
+    "worker": "node scripts/worker.mjs"
   },
   "devDependencies": {
     "supabase": "3.6.0",

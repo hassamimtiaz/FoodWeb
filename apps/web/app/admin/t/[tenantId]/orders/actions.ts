@@ -2,6 +2,7 @@
 
 import { changeOrderStatus, isAppError, recordCashPayment, recordCashRefund, requireTenantAccess, type TenantContext } from "@repo/core";
 import { pools } from "@/lib/server/db";
+import { sendNotificationsSoon } from "@/lib/server/outbox";
 import { getPrincipal } from "@/lib/server/session";
 
 // No redirect() here (ADR-018). The core services check the person's branch, each step's
@@ -15,6 +16,8 @@ async function asMember(tenantId: string, work: (ctx: TenantContext) => Promise<
   try {
     const ctx = await requireTenantAccess(pools().platform, principal, String(tenantId));
     await work(ctx);
+    // Each change writes an outbox event; the customer's email goes out after this response.
+    sendNotificationsSoon(ctx.tenantId);
     return { ok: true };
   } catch (e) {
     if (isAppError(e)) return { error: e.message, code: e.code, fields: e.fields };

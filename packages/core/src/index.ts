@@ -84,3 +84,11 @@ export {
 } from "./orders/staff";
 export { recordCashPayment, recordCashRefund } from "./orders/payments";
 export { getReceipt, type Receipt } from "./orders/receipt";
+export { runOutbox, type OutboxDeps, type OutboxRunOptions, type OutboxRunResult } from "./notifications/outbox";
+export {
+  MAX_ATTEMPTS, customerOrderEmail, maskEmail, retryDelayMs, staffOrderEmail, type CustomerTemplate, type OrderEmailData,
+} from "./notifications/order-emails";
+export {
+  MAX_ALERT_EMAILS, getNotificationSettings, listDeliveryProblems, retryDelivery, saveNotificationSettings,
+  type DeliveryProblem, type NotificationSettings, type NotificationSettingsInput,
+} from "./notifications/settings";
