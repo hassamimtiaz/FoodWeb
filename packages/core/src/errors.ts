@@ -6,7 +6,10 @@ export type ErrorCode =
   | "IDENTITY_DISABLED"
   | "TENANT_UNAVAILABLE"
   | "DEPLOYMENT_UNAVAILABLE"
-  | "VALIDATION_FAILED";
+  | "VALIDATION_FAILED"
+  | "IDEMPOTENCY_CONFLICT"
+  | "QUOTE_CHANGED"
+  | "ORDERING_UNAVAILABLE";
 
 const STATUS: Record<ErrorCode, number> = {
   UNAUTHENTICATED: 401,
@@ -16,6 +19,10 @@ const STATUS: Record<ErrorCode, number> = {
   TENANT_UNAVAILABLE: 503,
   DEPLOYMENT_UNAVAILABLE: 503,
   VALIDATION_FAILED: 422,
+  // 409: the request conflicts with the current state (spec 12.1).
+  IDEMPOTENCY_CONFLICT: 409,
+  QUOTE_CHANGED: 409,
+  ORDERING_UNAVAILABLE: 409,
 };
 
 export class AppError extends Error {

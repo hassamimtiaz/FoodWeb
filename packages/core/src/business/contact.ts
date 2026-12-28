@@ -13,21 +13,24 @@ export type ContactDetailsInput = { phone: string; whatsapp: string; email: stri
 
 const PHONE_MESSAGE = "Enter a phone number like +92 300 1234567.";
 // Digits with optional +, spaces, dashes and brackets; 6 to 15 digits (E.164 allows 15).
-const phone = z
+export const phoneSchema = z
   .string()
   .trim()
   .max(30, PHONE_MESSAGE)
   .refine((v) => v === "" || (/^\+?[0-9 ()-]+$/.test(v) && /^(?:\D*\d){6,15}\D*$/.test(v)), PHONE_MESSAGE);
 
+/** An email address or "" (not given), lowercased. */
+export const emailSchema = z
+  .string()
+  .trim()
+  .max(254, "Use at most 254 characters.")
+  .refine((v) => v === "" || /^[^\s@<>()",;]+@[^\s@<>()",;]+\.[^\s@<>()",;]{2,}$/.test(v), "Enter an email address like orders@example.com.")
+  .transform((v) => v.toLowerCase());
+
 const schema = z.object({
-  phone,
-  whatsapp: phone,
-  email: z
-    .string()
-    .trim()
-    .max(254, "Use at most 254 characters.")
-    .refine((v) => v === "" || /^[^\s@<>()",;]+@[^\s@<>()",;]+\.[^\s@<>()",;]{2,}$/.test(v), "Enter an email address like orders@example.com.")
-    .transform((v) => v.toLowerCase()),
+  phone: phoneSchema,
+  whatsapp: phoneSchema,
+  email: emailSchema,
   // Line breaks are allowed in an address; other control characters are not.
   address: z
     .string()

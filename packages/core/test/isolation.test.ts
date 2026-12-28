@@ -60,7 +60,9 @@ describe("reads", () => {
   it("without tenant context nothing is visible", async () => {
     for (const table of ["tenants", "business_settings", "branches", "categories", "menu_items", "item_variants",
                          "modifier_groups", "modifier_options", "item_modifier_groups", "media_assets", "branding",
-                         "branch_hours", "branch_closures"]) {
+                         "branch_hours", "branch_closures", "branch_order_counters", "orders", "order_items",
+                         "order_item_modifiers", "order_status_history", "payments", "order_idempotency_keys",
+                         "order_tracking_tokens", "outbox_events"]) {
       const { rows } = await app.query(`select count(*)::int as n from app.${table}`);
       expect(rows[0].n, table).toBe(0);
     }
@@ -158,6 +160,46 @@ describe("writes", () => {
     // Rows are replaced, never changed in place.
     await expect(asTenant(B, (db) => db.query("update app.branch_hours set opens_at = '08:00'"))).rejects.toThrow(/permission denied/);
     await expect(asTenant(B, (db) => db.query("update app.branch_closures set reason = 'x'"))).rejects.toThrow(/permission denied/);
+  });
+
+  it("orders: each tenant sees only its own; A cannot place one on B's branch, for B, or change B's", async () => {
+    const A_BRANCH = "00000000-0000-4000-e000-0000000000a1";
+    const B_BRANCH = "00000000-0000-4000-e000-0000000000b1";
+    const newOrder = (tenantId: string, branchId: string, n: number) => ({
+      text: `insert into app.orders (tenant_id, branch_id, order_number, fulfillment_type, status, currency,
+                                     subtotal_minor, total_minor, customer_snapshot)
+             values ($1, $2, $3, 'pickup', 'placed', 'USD', 100, 100, '{"name":"Fake"}') returning id`,
+      values: [tenantId, branchId, n],
+    });
+    const { rows: [bOrder] } = await owner.query(newOrder(B, B_BRANCH, 900001));
+    await owner.query(
+      `insert into app.order_items (tenant_id, order_id, menu_item_id, name_snapshot, base_price_minor, unit_price_minor, quantity, line_total_minor)
+       values ($1, $2, $3, 'Fake', 100, 100, 1, 100)`, [B, bOrder.id, B_ITEM]);
+    await owner.query("insert into app.payments (tenant_id, order_id, method, amount_minor, currency) values ($1, $2, 'cash', 100, 'USD')", [B, bOrder.id]);
+
+    for (const table of ["orders", "order_items", "payments"]) {
+      const a = await asTenant(A, async (db) => (await db.query(`select tenant_id from app.${table} where tenant_id <> $1`, [A])).rows);
+      expect(a, table).toEqual([]);
+    }
+    expect(await asTenant(A, async (db) => (await db.query("select id from app.orders where id = $1", [bOrder.id])).rows)).toEqual([]);
+    // A's own order on B's branch, or an item line pointing at B's order or menu item: composite foreign keys refuse.
+    await expect(asTenant(A, (db) => db.query(newOrder(A, B_BRANCH, 900002)))).rejects.toThrow(/foreign key/);
+    await expect(asTenant(A, (db) => db.query(
+      `insert into app.order_items (tenant_id, order_id, menu_item_id, name_snapshot, base_price_minor, unit_price_minor, quantity, line_total_minor)
+       values ($1, $2, null, 'Fake', 100, 100, 1, 100)`, [A, bOrder.id]))).rejects.toThrow(/foreign key/);
+    await expect(asTenant(A, async (db) => {
+      const { rows: [mine] } = await db.query(newOrder(A, A_BRANCH, 900003));
+      await db.query(
+        `insert into app.order_items (tenant_id, order_id, menu_item_id, name_snapshot, base_price_minor, unit_price_minor, quantity, line_total_minor)
+         values ($1, $2, $3, 'Fake', 100, 100, 1, 100)`, [A, mine.id, B_ITEM]);
+    })).rejects.toThrow(/foreign key/);
+    // An order for B written while acting as A: row-level security refuses.
+    await expect(asTenant(A, (db) => db.query(newOrder(B, B_BRANCH, 900004)))).rejects.toThrow(/row-level security/);
+    // Placing only inserts: nobody can rewrite or delete an order, its lines or payments yet.
+    await expect(asTenant(B, (db) => db.query("update app.orders set total_minor = 1"))).rejects.toThrow(/permission denied/);
+    await expect(asTenant(B, (db) => db.query("delete from app.orders"))).rejects.toThrow(/permission denied/);
+    await expect(asTenant(B, (db) => db.query("update app.payments set status = 'paid'"))).rejects.toThrow(/permission denied/);
+    await expect(asTenant(B, (db) => db.query("update app.order_tracking_tokens set revoked_at = now()"))).rejects.toThrow(/permission denied/);
   });
 
   it("sizes: each tenant sees only its own, and A cannot add a size to B's item", async () => {

@@ -45,7 +45,12 @@ order methods, fees, ordering pause, weekly hours with overnight times, closures
 the restaurant's own host, read-only menu with published branding, images through
 `/media/<id>`, staff preview with the draft branding; `storefront/`) and slice 7 (publish
 checklist worked out from current data, and owner-only publishing from Setting up to Active,
-audited as `tenant.publish`; `business/publish.ts`). Next: custom domains, then M4 ordering. Platform MFA is deferred
+audited as `tenant.publish`; `business/publish.ts`). Custom domains (DOM-002, on Vercel) and
+branch price overrides are deferred until deployment. M3 is done otherwise. M4 (checkout and
+orders) is in progress. Done: slice 1 (orders tables, cart pricing and guest order placement with
+duplicate protection, per-branch numbers, frozen item copies, cash payment row, tracking code
+and outbox event; `orders/pricing.ts`, `orders/checkout.ts`; no tax, cash only, no delivery
+zones yet). Next: the storefront cart, checkout and tracking pages. Platform MFA is deferred
 by the project owner; it must be built before any production deployment (spec requires
 MFA for platform owners).
 Build one milestone at a time; isolation tests come

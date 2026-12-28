@@ -26,6 +26,15 @@ where t.id in ('00000000-0000-4000-a000-00000000000a', '00000000-0000-4000-a000-
    or t.created_by in (select id from test_identities);
 
 -- Data plane, children first.
+delete from app.order_item_modifiers where tenant_id in (select id from test_tenants);
+delete from app.order_items where tenant_id in (select id from test_tenants);
+delete from app.order_status_history where tenant_id in (select id from test_tenants);
+delete from app.payments where tenant_id in (select id from test_tenants);
+delete from app.order_tracking_tokens where tenant_id in (select id from test_tenants);
+delete from app.order_idempotency_keys where tenant_id in (select id from test_tenants);
+delete from app.outbox_events where tenant_id in (select id from test_tenants);
+delete from app.orders where tenant_id in (select id from test_tenants);
+delete from app.branch_order_counters where tenant_id in (select id from test_tenants);
 delete from app.item_modifier_groups where tenant_id in (select id from test_tenants);
 delete from app.modifier_options where tenant_id in (select id from test_tenants);
 delete from app.modifier_groups where tenant_id in (select id from test_tenants);
