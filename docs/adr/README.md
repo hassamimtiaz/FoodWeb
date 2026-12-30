@@ -14,3 +14,4 @@ change those. When a record replaces part of the specification, it says so.
 | [020](020-invite-email-delivery.md) | Owner invitations sent directly through Resend until the outbox exists | Accepted, temporary |
 | [021](021-media-storage.md) | Business media in a private Supabase Storage bucket, reached with S3 access keys | Accepted |
 | [022](022-outbox-worker-in-nextjs.md) | The outbox worker runs inside the Next.js app, as app_runtime, until NestJS | Accepted, temporary |
+| [023](023-inventory-and-costing.md) | Inventory, recipes and costing ahead of the pilot release; permanent stock history, weighted average cost | Accepted |

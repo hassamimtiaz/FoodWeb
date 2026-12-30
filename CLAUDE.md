@@ -6,7 +6,7 @@ The product name will change: never hardcode a brand in code; brands come from t
 ## Source of truth
 
 1. `docs/architecture/Restaurant-SaaS-Technical-Specification.md` (the spec)
-2. `docs/adr/`: decisions that add to or change the spec. ADR-015 to ADR-022 matter most today:
+2. `docs/adr/`: decisions that add to or change the spec. ADR-015 to ADR-023 matter most today:
    - **ADR-015:** no NestJS yet. Next.js server code is the backend, but all business logic
      and SQL live in `packages/core` (no Next.js imports there), so NestJS can wrap it later.
    - **ADR-016:** one migration folder; each migration touches one plane, named
@@ -24,6 +24,10 @@ The product name will change: never hardcode a brand in code; brands come from t
    - **ADR-022:** the outbox worker (`packages/core/src/notifications/outbox.ts`) runs inside the
      Next.js app: after each order change with `after()`, and on a schedule through the admin
      host's `/internal/outbox` (needs `WORKER_SECRET`), as `app_runtime` one business at a time.
+   - **ADR-023:** inventory and costing come before M5, in slices A–E. Stock history
+     (`app.stock_movements`) is insert-only; stock is per branch in one base unit (piece, g, ml);
+     cost is a weighted average kept as fractional minor units per base unit; totals are whole
+     minor units; stock may go below zero; stock leaves when an order is completed.
 
 Never change the data model or a security rule silently. If the spec doesn't fit, write an ADR.
 
@@ -84,7 +88,11 @@ sales only with `report.view`, from the same sales report; the start page for ow
 branch managers), and CSV downloads on Reports (`reports/export.ts`, `reports/csv.ts`: orders,
 daily summary and items sold, same access, dates and branch scope as the report, no customer
 details, formula-safe cells, 20,000-row cap; downloads logged on the server until a business
-audit log exists). Staff logins are deferred by the project owner. Next: M5 (pilot release); its deployment steps wait until the project owner asks. Platform MFA is deferred
+audit log exists). Staff logins are deferred by the project owner. Inventory and costing (ADR-023) come
+first, in slices: A (stock: ingredients per branch, purchases, waste and counts on the admin's
+Inventory page; `inventory/stock.ts`, `inventory/units.ts`; permissions `inventory.read`,
+`inventory.manage`, `inventory.waste`) is done; next B (recipes, batches, deduction on
+completion), C (low-stock alerts), D (expenses), E (profit and loss). Then M5 (pilot release); its deployment steps wait until the project owner asks. Platform MFA is deferred
 by the project owner; it must be built before any production deployment (spec requires
 MFA for platform owners).
 Build one milestone at a time; isolation tests come

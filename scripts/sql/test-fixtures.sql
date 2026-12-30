@@ -170,6 +170,16 @@ insert into app.branch_closures (tenant_id, branch_id, starts_at, ends_at, reaso
   ('00000000-0000-4000-a000-00000000000b', '00000000-0000-4000-e000-0000000000b1',
    now() + interval '365 days', now() + interval '366 days', 'Fake holiday', '00000000-0000-4000-b000-000000000003');
 
+-- Inventory: only Test Pizza has an ingredient (Fake Cheese, 2 kg bought for 3,000.00), for the
+-- isolation tests. Other tests create their own ingredients.
+insert into app.ingredients (tenant_id, id, name, unit) values
+  ('00000000-0000-4000-a000-00000000000b', '00000000-0000-4000-9600-0000000000b1', 'Fake Cheese', 'g');
+insert into app.ingredient_stock (tenant_id, branch_id, ingredient_id, quantity, avg_unit_cost) values
+  ('00000000-0000-4000-a000-00000000000b', '00000000-0000-4000-e000-0000000000b1', '00000000-0000-4000-9600-0000000000b1', 2000, 150);
+insert into app.stock_movements (tenant_id, branch_id, ingredient_id, kind, quantity, unit_cost, value_minor, balance_after, created_by) values
+  ('00000000-0000-4000-a000-00000000000b', '00000000-0000-4000-e000-0000000000b1', '00000000-0000-4000-9600-0000000000b1',
+   'purchase', 2000, 150, 300000, 2000, '00000000-0000-4000-d000-000000000003');
+
 -- Branding: only Test Pizza has a stored (and published) theme, for the isolation tests. Test
 -- Grill and Test Cafe start from the defaults, as a business with no saved draft does.
 insert into app.branding (tenant_id, draft_json, draft_revision, published_json, published_revision, published_at,

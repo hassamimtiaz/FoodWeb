@@ -97,3 +97,9 @@ export { getDashboard, type Dashboard, type DashboardBranchStatus } from "./repo
 export {
   EXPORT_KINDS, MAX_EXPORT_ROWS, exportDailySummary, exportItemsSold, exportOrders, exportReport, type ExportFile, type ExportKind,
 } from "./reports/export";
+export {
+  WASTE_REASONS, createIngredient, getIngredient, listStock, recordCount, recordPurchase, recordWaste,
+  renameIngredient, setIngredientArchived,
+  type IngredientDetail, type IngredientKind, type InventoryBranch, type MovementKind, type StockList,
+  type StockMovement, type StockRow, type WasteReason,
+} from "./inventory/stock";

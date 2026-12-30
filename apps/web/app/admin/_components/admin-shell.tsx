@@ -3,13 +3,13 @@ import Link from "next/link";
 import type { Permission, TenantContext } from "@repo/core";
 import { AppShell, type ShellNavItem } from "@/components/shell/app-shell";
 import {
-  Alert, ChartIcon, CheckIcon, DashboardIcon, MenuBookIcon, OrdersIcon, SettingsIcon, StoreIcon, UsersIcon,
+  Alert, BoxIcon, ChartIcon, CheckIcon, DashboardIcon, MenuBookIcon, OrdersIcon, SettingsIcon, StoreIcon, UsersIcon,
 } from "@/components/ui";
 import { serverEnv } from "@/lib/server/env";
 import { getPrincipal } from "@/lib/server/session";
 import { roleLabel } from "./labels";
 
-export type NavKey = "launch" | "dashboard" | "orders" | "reports" | "menu" | "branches" | "staff" | "settings";
+export type NavKey = "launch" | "dashboard" | "orders" | "reports" | "menu" | "inventory" | "branches" | "staff" | "settings";
 
 type AdminNavItem = Omit<ShellNavItem, "href" | "key"> & {
   key: NavKey;
@@ -27,6 +27,7 @@ const NAV: AdminNavItem[] = [
   { key: "orders", label: "Orders", path: "/orders", permission: "order.read", icon: OrdersIcon },
   { key: "reports", label: "Reports", path: "/reports", permission: "report.view", icon: ChartIcon },
   { key: "menu", label: "Menu", path: "/menu", permission: "menu.read", icon: MenuBookIcon },
+  { key: "inventory", label: "Inventory", path: "/inventory", permission: "inventory.read", icon: BoxIcon },
   { key: "branches", label: "Branches", path: "/branches", permission: "branch.manage", icon: StoreIcon },
   { key: "staff", label: "Staff", path: null, permission: "staff.manage", icon: UsersIcon },
   { key: "settings", label: "Settings", path: "/settings/branding", permission: "branding.manage", icon: SettingsIcon },

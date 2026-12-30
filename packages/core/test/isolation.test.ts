@@ -62,7 +62,8 @@ describe("reads", () => {
                          "modifier_groups", "modifier_options", "item_modifier_groups", "media_assets", "branding",
                          "branch_hours", "branch_closures", "branch_order_counters", "orders", "order_items",
                          "order_item_modifiers", "order_status_history", "payments", "order_idempotency_keys",
-                         "order_tracking_tokens", "outbox_events", "refunds", "notification_deliveries"]) {
+                         "order_tracking_tokens", "outbox_events", "refunds", "notification_deliveries",
+                         "ingredients", "ingredient_stock", "stock_movements"]) {
       const { rows } = await app.query(`select count(*)::int as n from app.${table}`);
       expect(rows[0].n, table).toBe(0);
     }
@@ -160,6 +161,41 @@ describe("writes", () => {
     // Rows are replaced, never changed in place.
     await expect(asTenant(B, (db) => db.query("update app.branch_hours set opens_at = '08:00'"))).rejects.toThrow(/permission denied/);
     await expect(asTenant(B, (db) => db.query("update app.branch_closures set reason = 'x'"))).rejects.toThrow(/permission denied/);
+  });
+
+  it("inventory: each tenant sees only its own; A cannot add stock to B's ingredient or branch, or change B's", async () => {
+    const B_BRANCH = "00000000-0000-4000-e000-0000000000b1";
+    const B_CHEESE = "00000000-0000-4000-9600-0000000000b1";
+    const A_BRANCH = (await asTenant(A, async (db) => (await db.query("select id from app.branches order by created_at limit 1")).rows[0].id)) as string;
+    for (const table of ["ingredients", "ingredient_stock", "stock_movements"]) {
+      const a = await asTenant(A, async (db) => (await db.query(`select tenant_id from app.${table} where tenant_id <> $1`, [A])).rows);
+      const b = await asTenant(B, async (db) => (await db.query(`select distinct tenant_id from app.${table}`)).rows);
+      expect(a, table).toEqual([]);
+      expect(b, table).toEqual([{ tenant_id: B }]);
+    }
+    // A's updates reach none of B's rows.
+    const changed = await asTenant(A, async (db) => [
+      (await db.query("update app.ingredients set name = 'Taken' where id = $1", [B_CHEESE])).rowCount,
+      (await db.query("update app.ingredient_stock set quantity = 0 where ingredient_id = $1", [B_CHEESE])).rowCount,
+    ]);
+    expect(changed).toEqual([0, 0]);
+    // A's own stock row for B's ingredient, or on B's branch: the composite foreign keys refuse it.
+    await expect(asTenant(A, (db) => db.query(
+      "insert into app.ingredient_stock (tenant_id, branch_id, ingredient_id) values ($1, $2, $3)", [A, A_BRANCH, B_CHEESE],
+    ))).rejects.toThrow(/foreign key/);
+    await expect(asTenant(A, async (db) => {
+      const { rows: [i] } = await db.query("insert into app.ingredients (tenant_id, name, unit) values ($1, 'Iso test', 'g') returning id", [A]);
+      await db.query("insert into app.ingredient_stock (tenant_id, branch_id, ingredient_id) values ($1, $2, $3)", [A, B_BRANCH, i.id]);
+    })).rejects.toThrow(/foreign key/);
+    await expect(asTenant(A, (db) => db.query(
+      "insert into app.ingredients (tenant_id, name, unit) values ($1, 'For B', 'g')", [B],
+    ))).rejects.toThrow(/row-level security/);
+    // The stock history is permanent: never changed or deleted, even by its own business.
+    await expect(asTenant(B, (db) => db.query("update app.stock_movements set quantity = 1"))).rejects.toThrow(/permission denied/);
+    await expect(asTenant(B, (db) => db.query("delete from app.stock_movements"))).rejects.toThrow(/permission denied/);
+    await expect(asTenant(B, (db) => db.query("delete from app.ingredient_stock"))).rejects.toThrow(/permission denied/);
+    await expect(asTenant(B, (db) => db.query("delete from app.ingredients"))).rejects.toThrow(/permission denied/);
+    await expect(asTenant(B, (db) => db.query("update app.ingredients set unit = 'ml'"))).rejects.toThrow(/permission denied/);
   });
 
   it("orders: each tenant sees only its own; A cannot place one on B's branch, for B, or change B's", async () => {

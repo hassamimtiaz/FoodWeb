@@ -17,20 +17,26 @@ export type Permission =
   | "order.prepare"
   | "order.ready"
   | "cash.record"
-  | "report.view";
+  | "report.view"
+  // Inventory (ADR-023): see stock, manage ingredients and stock entries, record waste.
+  | "inventory.read"
+  | "inventory.manage"
+  | "inventory.waste";
 
 const ORDER_HANDLING: Permission[] = ["order.read", "order.manage", "order.accept", "order.prepare", "order.ready", "cash.record"];
+const INVENTORY: Permission[] = ["inventory.read", "inventory.manage", "inventory.waste"];
 
 const ROLE_PERMISSIONS: Record<TenantRole, readonly Permission[]> = {
   owner: [
     "business.manage", "staff.manage", "domain.manage", "branding.manage", "branch.manage",
-    "menu.read", "menu.manage", "order.create", ...ORDER_HANDLING, "report.view",
+    "menu.read", "menu.manage", "order.create", ...ORDER_HANDLING, "report.view", ...INVENTORY,
   ],
-  admin: ["branding.manage", "menu.read", "menu.manage", ...ORDER_HANDLING, "report.view"],
-  branch_manager: ["branch.manage", "menu.read", ...ORDER_HANDLING, "report.view"],
+  admin: ["branding.manage", "menu.read", "menu.manage", ...ORDER_HANDLING, "report.view", ...INVENTORY],
+  branch_manager: ["branch.manage", "menu.read", ...ORDER_HANDLING, "report.view", ...INVENTORY],
   cashier: ["menu.read", "order.create", "order.read", "order.accept", "cash.record"],
-  kitchen: ["menu.read", "order.read", "order.prepare", "order.ready"],
-  inventory_manager: ["menu.read"],
+  // The kitchen sees stock and records what it throws away, nothing more.
+  kitchen: ["menu.read", "order.read", "order.prepare", "order.ready", "inventory.read", "inventory.waste"],
+  inventory_manager: ["menu.read", ...INVENTORY],
 };
 
 export function permissionsFor(role: TenantRole): ReadonlySet<Permission> {

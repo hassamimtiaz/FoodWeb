@@ -156,6 +156,10 @@ export const MinusIcon = (p: IconProps) =>
 
 export const ScooterIcon = (p: IconProps) =>
   <Icon {...p}><circle cx="6" cy="17.5" r="2.5" /><circle cx="18" cy="17.5" r="2.5" /><path d="M8.5 17.5h7l1.5-6h-4M15 5.5h2.5l1.5 6" /><path d="M3.5 13.5h6l2 4" /></Icon>;
+export const BoxIcon = (p: IconProps) => (
+  <Icon {...p}><path d="M4 7.5 12 3.5l8 4v9l-8 4-8-4v-9Z" /><path d="M4 7.5 12 11.5l8-4M12 11.5v9" /></Icon>
+);
+
 export const DownloadIcon = (p: IconProps) => (
   <Icon {...p}><path d="M12 4v11M7.5 10.5 12 15l4.5-4.5M5 19.5h14" /></Icon>
 );
