@@ -191,7 +191,12 @@
     // The public URL that Auth serves on. Defaults to the API external URL with `/auth/v1` appended.
     // "external_url": "",
     // A list of *exact* URLs that auth providers are permitted to redirect to post authentication.
-    "additional_redirect_urls": ["https://127.0.0.1:3000"],
+    // The admin and platform hosts' email return points (sign-up confirmation, password reset).
+    "additional_redirect_urls": [
+      "https://127.0.0.1:3000",
+      "http://admin.localhost:3000/auth/confirm",
+      "http://platform.localhost:3000/auth/confirm",
+    ],
     // How long tokens are valid for, in seconds. Defaults to 3600 (1 hour), maximum 604,800 (1 week).
     "jwt_expiry": 3600,
     // JWT issuer URL. If not set, defaults to auth.external_url.
@@ -283,22 +288,24 @@
       //   "sender_name": "Admin"
       // },
 
-      // Uncomment to customize email template
-      // "template": {
-      //   "invite": {
-      //     "subject": "You have been invited",
-      //     "content_path": "./supabase/templates/invite.html"
-      //   }
-      // },
+      // Password reset: a token_hash link back to our /auth/confirm, so it works on any device
+      // (the default link only works in the browser that asked). No brand in the template;
+      // production uses the same file, pasted in the dashboard (docs/runbooks/email-and-auth.md).
+      "template": {
+        "recovery": {
+          "subject": "Reset your password",
+          "content_path": "./supabase/templates/recovery.html"
+        }
+      },
 
-      // Uncomment to customize notification email template
-      // "notification": {
-      //   "password_changed": {
-      //     "enabled": true,
-      //     "subject": "Your password has been changed",
-      //     "content_path": "./supabase/templates/password_changed_notification.html"
-      //   }
-      // },
+      // Tells the account holder their password changed, so a reset they didn't ask for is noticed.
+      "notification": {
+        "password_changed": {
+          "enabled": true,
+          "subject": "Your password was changed",
+          "content_path": "./supabase/templates/password-changed.html"
+        }
+      },
     },
 
     "sms": {

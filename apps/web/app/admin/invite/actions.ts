@@ -1,11 +1,11 @@
 "use server";
 
-import { z } from "zod";
 import { acceptInvite, isAppError, previewInvite } from "@repo/core";
 import { pools } from "@/lib/server/db";
 import { serverEnv } from "@/lib/server/env";
 import { getInviteAccount } from "@/lib/server/session";
 import { authClient } from "@/lib/server/supabase";
+import { newPassword } from "@/lib/auth/passwords";
 
 // No redirect() here (ADR-018): actions return where to go and the client navigates.
 
@@ -26,12 +26,7 @@ export async function acceptInviteAction(token: string): Promise<InviteActionSta
   }
 }
 
-const passwords = z
-  .object({
-    password: z.string().min(8, "Use at least 8 characters.").max(72, "Use at most 72 characters."),
-    confirm: z.string(),
-  })
-  .refine((v) => v.password === v.confirm, { message: "The passwords don't match.", path: ["confirm"] });
+
 
 /**
  * Creates the invited person's account. The email always comes from the invitation, never the
@@ -39,7 +34,7 @@ const passwords = z
  * returns to /auth/confirm and then to this invite; otherwise the invite is accepted at once.
  */
 export async function signUpForInviteAction(token: string, _prev: InviteActionState, form: FormData): Promise<InviteActionState> {
-  const parsed = passwords.safeParse({ password: form.get("password"), confirm: form.get("confirm") });
+  const parsed = newPassword.safeParse({ password: form.get("password"), confirm: form.get("confirm") });
   if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Check your password." };
 
   const invite = await previewInvite(pools().platform, token);

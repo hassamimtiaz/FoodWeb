@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { LoginScreen } from "@/components/auth/login-screen";
+import { PORTAL_COPY } from "@/components/auth/portal-copy";
 import { serverEnv } from "@/lib/server/env";
 
 export const metadata: Metadata = { title: "Platform sign in", robots: { index: false } };
@@ -11,12 +12,8 @@ export default async function PlatformLoginPage({ searchParams }: PageProps<"/pl
       productName={serverEnv().PRODUCT_NAME}
       title="Platform sign in"
       description="For platform operators. Restaurant staff sign in on the restaurant admin."
-      headline="Onboard restaurants and keep every business running."
-      points={[
-        "Review requests and onboard new businesses",
-        "See each business's status, owner and address",
-        "Every platform action recorded in the audit log",
-      ]}
+      headline={PORTAL_COPY.platform.headline}
+      points={[...PORTAL_COPY.platform.points]}
       next={typeof next === "string" ? next : "/"}
     />
   );

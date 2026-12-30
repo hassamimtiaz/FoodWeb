@@ -5,6 +5,7 @@ import { LoginForm } from "./login-form";
 /**
  * Split-screen sign-in shared by the staff portals. Each portal supplies its own wording;
  * the session cookie is host-only, so signing in on one portal never signs in on another.
+ * `children` replaces the sign-in form (the forgot and reset password pages use the same screen).
  */
 export function LoginScreen({
   productName,
@@ -13,7 +14,8 @@ export function LoginScreen({
   footnote,
   headline,
   points,
-  next,
+  next = "/",
+  children,
 }: {
   productName: string;
   title: string;
@@ -21,7 +23,8 @@ export function LoginScreen({
   footnote?: ReactNode;
   headline: string;
   points: string[];
-  next: string;
+  next?: string;
+  children?: ReactNode;
 }) {
   return (
     <div className="grid min-h-screen flex-1 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)]">
@@ -36,7 +39,7 @@ export function LoginScreen({
             <h1 className="text-[1.75rem] font-semibold tracking-tight">{title}</h1>
             <p className="mt-2 text-[0.9375rem] text-ink-muted">{description}</p>
             <div className="mt-8">
-              <LoginForm next={next} />
+              {children ?? <LoginForm next={next} />}
             </div>
             {footnote && <p className="mt-8 border-t border-line pt-6 text-sm text-ink-muted">{footnote}</p>}
           </div>

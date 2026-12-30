@@ -34,7 +34,10 @@ with u(id, email) as (values
   ('00000000-0000-4000-b000-000000000013'::uuid, 'owner.diner@example.test'),
   ('00000000-0000-4000-b000-000000000014'::uuid, 'cashier.diner@example.test'),
   ('00000000-0000-4000-b000-000000000015'::uuid, 'kitchen.diner@example.test'),
-  ('00000000-0000-4000-b000-000000000016'::uuid, 'manager.diner@example.test')
+  ('00000000-0000-4000-b000-000000000016'::uuid, 'manager.diner@example.test'),
+  -- Used only by the password reset tests, which change their passwords.
+  ('00000000-0000-4000-b000-000000000017'::uuid, 'reset.owner@example.test'),
+  ('00000000-0000-4000-b000-000000000018'::uuid, 'reset.platform@example.test')
 ),
 inserted as (
   insert into auth.users (
@@ -65,7 +68,8 @@ where u.email like '%@example.test' and u.email <> 'nobody@example.test';
 
 -- The tests' own platform owner (separate from the local owner db:reset:local creates).
 insert into platform.platform_memberships (identity_id, role)
-values ('00000000-0000-4000-d000-000000000001', 'owner');
+values ('00000000-0000-4000-d000-000000000001', 'owner'),
+       ('00000000-0000-4000-d000-000000000018', 'owner');
 
 insert into platform.tenants (id, name, slug, deployment_id, status, created_by) values
   ('00000000-0000-4000-a000-00000000000a', 'Test Grill', 'testgrill', '00000000-0000-4000-c000-000000000001', 'active', '00000000-0000-4000-d000-000000000001'),

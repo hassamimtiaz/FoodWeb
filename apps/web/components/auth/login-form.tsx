@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState, useEffect } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Alert, Button, Field, SpinnerIcon } from "@/components/ui";
 import { signIn, type LoginState } from "@/lib/auth/actions";
@@ -42,6 +43,11 @@ export function LoginForm({ next }: { next: string }) {
         required
         aria-invalid={state.error ? true : undefined}
       />
+      <p className="-mt-2 text-right text-sm">
+        <Link href="/forgot-password" className="font-medium text-accent hover:underline">
+          Forgot password?
+        </Link>
+      </p>
       <Button type="submit" size="lg" block disabled={busy}>
         {busy && <SpinnerIcon />}
         {busy ? "Signing in…" : "Sign in"}

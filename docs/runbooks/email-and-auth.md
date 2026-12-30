@@ -41,11 +41,23 @@ addresses ending in `.test` are never sent).
    email* on. (Signing up gives no access by itself; only an accepted invite does.)
 2. **Authentication → URL Configuration:**
    - *Site URL:* `https://admin.<platform domain>`
-   - *Redirect URLs:* add `https://admin.<platform domain>/auth/confirm`
+   - *Redirect URLs:* add `https://admin.<platform domain>/auth/confirm` and
+     `https://platform.<platform domain>/auth/confirm` (password reset on the platform console)
 3. **Authentication → Emails → SMTP Settings:** enable custom SMTP with Resend, so
    confirmation emails aren't limited by Supabase's test sender:
    host `smtp.resend.com`, port `465`, username `resend`, password = a Resend **sending** key,
    sender `no-reply@mail.foodweb.shop`, sender name of your choice.
+4. **Authentication → Emails → Templates → Reset password:** subject `Reset your password`;
+   paste the body of `supabase/templates/recovery.html` (it links back to our own
+   `/auth/confirm` with a one-time `token_hash`, so the link works on any device). The default
+   template doesn't, and reset links would fail.
+5. **Authentication → Emails → Notifications → Password changed:** turn it on, subject
+   `Your password was changed`, body from `supabase/templates/password-changed.html`.
+6. **Authentication → Sign In / Providers → Email:** *Email OTP expiration* 3600 seconds (reset
+   links work for 1 hour, as the email says).
+
+The local stack reads the same templates and redirect URLs from `supabase/config.jsonc`; after
+changing them, restart it (`pnpm db:stop`, then `pnpm db:start`; data is kept).
 
 ## 5. Check
 
@@ -53,6 +65,11 @@ addresses ending in `.test` are never sent).
    you can read. The Owner card shows *Email: Sent …*.
 2. Open the email's link → create the account → confirm from the second email → you land
    back on the invite, accept, and open the business.
+
+3. **Forgot password:** on `https://admin.<platform domain>/login`, press *Forgot password?*,
+   enter your email, open the link (on your phone is fine), set a new password. You land
+   signed in, and a *Your password was changed* email arrives. Opening the same link again
+   says it has expired. Repeat once on the platform console.
 
 If the Owner card shows *Email provider refused the message (HTTP 403)*, the key or domain is
 wrong; *(HTTP 422)* usually means `EMAIL_FROM` isn't on the verified domain.

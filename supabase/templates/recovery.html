@@ -1,0 +1,7 @@
+<!-- Password reset email (Supabase Auth "Reset password" template). No brand: the product
+     name will change and comes from config, never code. The link returns to our own
+     /auth/confirm with a one-time token_hash, so it works on any device. -->
+<h2>Reset your password</h2>
+<p>We got a request to reset the password for {{ .Email }}.</p>
+<p><a href="{{ .RedirectTo }}?token_hash={{ .TokenHash }}&amp;type=recovery">Reset password</a></p>
+<p>The link works once, for 1 hour. If you didn't ask for this, you can ignore this email: your password stays the same.</p>
