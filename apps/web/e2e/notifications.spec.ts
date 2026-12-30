@@ -1,7 +1,7 @@
 import { existsSync } from "node:fs";
 import path from "node:path";
 import { expect, test } from "@playwright/test";
-import { ADMIN, storefront } from "./hosts";
+import { ADMIN } from "./hosts";
 import { localSql } from "./local-db";
 import { customerOrders, DINER, guest, staff } from "./order-helpers";
 
@@ -90,13 +90,4 @@ test("the scheduled run needs the worker secret", async ({ request }) => {
   expect(Object.keys(await ok.json()).sort()).toEqual(["claimed", "dead", "done", "retried", "tenants"]);
   // The route lives only on the admin host.
   expect((await request.post(`${ADMIN}/admin/internal/outbox`, { headers: { Authorization: `Bearer ${secret}` } })).status()).toBe(404);
-
-  // Vercel Cron calls the deployment's own address (any host) with its user agent: that one
-  // path reaches the route, which still needs the secret. Others on that host get the storefront.
-  const other = storefront("cron-host-test");
-  const cron = { "User-Agent": "vercel-cron/1.0" };
-  expect((await request.get(`${other}/internal/outbox`, { headers: cron })).status()).toBe(401);
-  const viaCron = await request.get(`${other}/internal/outbox`, { headers: { ...cron, Authorization: `Bearer ${secret}` } });
-  expect(viaCron.status()).toBe(200);
-  expect((await request.get(`${other}/internal/outbox`, { headers: { Authorization: `Bearer ${secret}` } })).status()).toBe(404);
 });

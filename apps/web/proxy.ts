@@ -6,9 +6,6 @@ import { createServerClient } from "@supabase/ssr";
  *   ADMIN_HOST    -> /admin/...     restaurant admin
  *   PLATFORM_HOST -> /platform/...  platform admin (M2)
  *   anything else -> /site/{host}/... storefront (M3; resolved against the registry there)
- * One exception: Vercel Cron calls /internal/outbox on the project's own deployment address,
- * not ADMIN_HOST, so that one path goes to the admin route from the scheduler (ADR-022). The
- * route itself still requires the WORKER_SECRET bearer token.
  * The host only picks the surface. Access is checked on the server for every request.
  */
 const INTERNAL = /^\/(admin|platform|site)(\/|$)/;
@@ -24,8 +21,7 @@ export async function proxy(request: NextRequest) {
   const adminHost = process.env.ADMIN_HOST;
   const platformHost = process.env.PLATFORM_HOST;
 
-  const scheduler = pathname === "/internal/outbox" && (request.headers.get("user-agent") ?? "").startsWith("vercel-cron/");
-  const surface = host === adminHost || scheduler ? "admin" : host === platformHost ? "platform" : "site";
+  const surface = host === adminHost ? "admin" : host === platformHost ? "platform" : "site";
   const target = request.nextUrl.clone();
   target.pathname = surface === "site" ? `/site/${encodeURIComponent(host)}${pathname}` : `/${surface}${pathname}`;
   target.search = search;

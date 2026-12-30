@@ -18,12 +18,13 @@ by a scheduled run that retries failures. This page is for the project owner.
 
 1. Set `WORKER_SECRET` in the host's environment settings (never in a file). The app won't
    start outside development without it.
-2. Schedule a call to `/internal/outbox` every minute with the header
-   `Authorization: Bearer <WORKER_SECRET>`. On Vercel this is `apps/web/vercel.json` (a Cron
-   Job every minute, Pro plan) plus `CRON_SECRET` set to the same value as `WORKER_SECRET`
-   (Vercel sends `CRON_SECRET` in that header). Vercel calls the deployment's own address, not
-   the admin host, so `proxy.ts` sends that one path to the admin route when the request comes
-   from Vercel Cron (user agent `vercel-cron/…`); the secret is still required.
+2. Schedule a call to `/internal/outbox` with the header `Authorization: Bearer <WORKER_SECRET>`.
+   Production uses **Supabase Cron** (free on every plan; Vercel Hobby's cron runs only once a
+   day): save `outbox_worker_url` (`https://<ADMIN_HOST>/internal/outbox`) and
+   `outbox_worker_secret` (same value as `WORKER_SECRET`) in Supabase Vault, then run
+   `supabase/ops/20261231_outbox_schedule.sql` in the SQL Editor. It calls the route every 2
+   minutes with `pg_net` and trims Cron's run log daily. Answers are in `net._http_response`.
+   Rotating the secret: change it in Vercel and in Vault together, then redeploy.
 3. Apply migration `20270104000100_app_notifications.sql` with the others (`pnpm db:push`).
    It only adds columns, a table and grants.
 4. Check: place a test order with your own email at checkout and an alert address set on
@@ -33,5 +34,5 @@ by a scheduled run that retries failures. This page is for the project owner.
 
 - Settings → Notifications lists emails given up on in the last 7 days, per business, with
   Retry. A failed event stops retrying after 6 tries (about 3 hours).
-- Rotating `WORKER_SECRET`: set the new value in the environment and the scheduler together,
-  then redeploy.
+- Rotating `WORKER_SECRET`: set the new value in Vercel and in Supabase Vault together, then
+  redeploy.

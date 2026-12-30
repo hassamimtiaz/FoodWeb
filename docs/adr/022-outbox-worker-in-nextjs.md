@@ -1,6 +1,6 @@
 # ADR-022: The outbox worker runs inside the Next.js app, as app_runtime, until NestJS
 
-**Date:** 2026-12-29 · **Status:** Accepted, temporary (revisit with NestJS, ADR-015)
+**Date:** 2026-12-29 (scheduler updated 2026-12-31) · **Status:** Accepted, temporary (revisit with NestJS, ADR-015)
 
 ## Context
 
@@ -22,7 +22,10 @@ requests.
   - on a schedule, for every business on the deployment, through `POST` (or `GET`) on the
     admin host's `/internal/outbox`. The route needs `Authorization: Bearer <WORKER_SECRET>`
     and is off (404) when no secret is set. Locally `pnpm worker` calls it every 15 seconds;
-    in production a scheduler (Vercel Cron) will call it every minute, set up at deployment.
+    in production Supabase Cron calls it every 2 minutes (`pg_cron` + `pg_net`, with the URL
+    and secret in Supabase Vault; `supabase/ops/20261231_outbox_schedule.sql`). Vercel Cron
+    was the first plan, but the project runs on free plans and Vercel Hobby's cron runs only
+    once a day (decided 2026-12-31).
 - **Claims and retries:** due events are claimed with `FOR UPDATE SKIP LOCKED` and a 2-minute
   lease, and the claim is committed before any email is sent. An expired lease is claimed
   again. Retryable failures (provider busy or unreachable) wait 30 s, 2 min, 10 min, 30 min,
@@ -49,7 +52,7 @@ requests.
 ## Consequences
 
 - With `after()`, a run shares the request's server instance; if that instance stops early,
-  the scheduled run picks the events up. On Vercel the delay for retries is up to a minute.
+  the scheduled run picks the events up, within about 2 minutes.
 - `app_runtime` can update event state fields. The spec prefers a separate worker role; when
   the worker moves to its own process with NestJS, it gets its own login and these grants
   move to it.

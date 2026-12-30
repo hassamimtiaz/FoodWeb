@@ -7,7 +7,7 @@
 | Environment | Database | Who changes it |
 |---|---|---|
 | Local | Supabase in Docker (`pnpm db:start`) | Anyone; `pnpm db:reset:local` rebuilds it |
-| Production | The existing hosted project (`mkdfkfpnfsijdebnpbyc`) | The project owner only, with `pnpm db:push` |
+| Production | The hosted project `jfcwjprlkrvpxyyofgqp` in ap-south-1 (Mumbai), created 2026-12-30 to replace the first project (`mkdfkfpnfsijdebnpbyc`, eu-west-1), which held only the prototype | The project owner only, with `pnpm db:push` |
 
 - Every migration and isolation test runs locally first.
 - Coding agents never write to the hosted database: no `db push`, no `db reset --remote`,

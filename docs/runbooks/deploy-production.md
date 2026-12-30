@@ -24,52 +24,34 @@ Supabase project ref, `<region>` its region (Project Settings → General).
 1. **Platform MFA isn't built.** The spec requires a second factor for platform owners
    before production. Until it is built: use a long, unique password for the platform owner
    account, keep a single platform owner, and don't onboard other businesses.
-2. **Plans.**
-   - **Vercel Pro.** Hobby is for non-commercial use, and its cron runs only once a day.
-     The order-email retry job needs once a minute.
-   - **Supabase Pro** for production. Free projects pause after a week without use; the
-     current project is paused right now. Pro also has daily backups.
-3. **Region.** The current project **Food Web** is in **eu-west-1 (Ireland)**. Customers are
-   in Pakistan, so **ap-south-1 (Mumbai)** is closer. The project holds no business data
-   yet, so now is the cheapest time to choose:
-   - **Keep Ireland:** restore the paused project (step 1a) and do the clean-up (step 2).
-   - **Move to Mumbai (recommended):** create a new project (step 1b) and skip step 2.
-     Delete the old project afterwards.
-   Whichever you choose, Vercel's function region must match it (step 7).
+2. **Free plans: Vercel Hobby and Supabase Free** (the project owner's choice). What that means:
+   - Vercel's own cron isn't used (Hobby runs it once a day). The order-email safety net runs
+     on **Supabase Cron** instead (step 9a), free on every plan.
+   - Vercel's terms describe Hobby as for personal, non-commercial use; check them, and move
+     to Pro if Vercel asks.
+   - Supabase Free projects can be paused after a period of low activity, and have no daily
+     backups. Check the project status now and then; restore it from the dashboard if it
+     pauses. Export important data yourself until there's a paid plan.
+3. **Region.** The production project is **Food Web** (`jfcwjprlkrvpxyyofgqp`) in
+   **ap-south-1 (Mumbai)**, close to customers in Pakistan. Vercel's function region must
+   match it: **Mumbai (bom1)** (step 7).
 4. On your machine: `pnpm install`, and the Supabase CLI is logged in (`pnpm exec supabase login`).
 
 ## 1. Supabase project
 
-**1a. Keep the existing project:** Dashboard → **Food Web** → **Restore project**. Wait until
-it shows healthy.
-
-**1b. New project in Mumbai:** Dashboard → **New project**, region **South Asia (Mumbai)**, a
-strong database password saved in your password manager. Then link the repo to it:
+Created on 2026-12-30 in Mumbai. Link the repo to it (it may ask for the database password):
 
 ```
-pnpm exec supabase link --project-ref <new ref>
+pnpm exec supabase link --project-ref jfcwjprlkrvpxyyofgqp
 ```
 
 **Check:** `pnpm db:status` lists the migrations without an error.
 
-## 2. Clean up the old prototype (existing project only)
+## 2. Clean up the old prototype: not needed
 
-The first prototype left tables in `public` and two old migrations (`20261211000000`,
-`20261218000000`) in the project's history.
-
-1. `pnpm db:status`. If those two versions appear only under *Remote*, or the query below
-   shows `public` tables, follow `docs/runbooks/reset-prototype.md` steps 1–3. It checks
-   nothing was added, drops the prototype objects in one transaction, and marks the two
-   versions as reverted.
-
-   ```
-   pnpm exec supabase db query --remote --read-only "select count(*) from information_schema.tables where table_schema = 'public'"
-   ```
-
-2. If `db:status` shows any of our migrations already applied (from an earlier push), that's
-   fine: the next step only applies the missing ones.
-
-**Check:** `pnpm db:status` shows no remote-only versions, and the query returns 0.
+The prototype lived in the first project (`mkdfkfpnfsijdebnpbyc`, Ireland), which has been
+replaced. The new project starts empty. (`docs/runbooks/reset-prototype.md` is kept for the
+record only.)
 
 ## 3. Apply the migrations
 
@@ -132,9 +114,9 @@ Follow `docs/runbooks/register-deployment.md`, with your `<ref>` and `<region>`,
      repo root, which `@repo/core` needs. Leave *Include files outside the root directory* on.
    - **Framework:** Next.js. Install and build commands: leave the defaults.
 2. **Settings → General → Node.js Version:** **24.x** (the repo requires Node 24).
-3. **Settings → Functions → Function Region:** the same place as the database: **Dublin
-   (dub1)** for Ireland, **Mumbai (bom1)** for Mumbai. Every page talks to the database
-   several times, so this matters more than anything else for speed.
+3. **Settings → Functions → Function Region:** **Mumbai (bom1)**, the same place as the
+   database. Every page talks to the database several times, so this matters more than
+   anything else for speed.
 4. **Settings → Environment Variables**, for the **Production** environment only. Preview
    deployments must not get these, or they would read and write live data.
 
@@ -160,12 +142,10 @@ Follow `docs/runbooks/register-deployment.md`, with your `<ref>` and `<region>`,
    | `STORAGE_S3_ACCESS_KEY_ID` | step 6.1 |
    | `STORAGE_S3_SECRET_ACCESS_KEY` | step 6.1 |
    | `STORAGE_BUCKET` | `media` |
-   | `WORKER_SECRET` | `openssl rand -hex 32` |
-   | `CRON_SECRET` | the same value as `WORKER_SECRET` |
+   | `WORKER_SECRET` | `openssl rand -hex 32`; also saved in Supabase Vault in step 9a |
 
    Mark the database URLs, keys and secrets as **Sensitive**.
-5. **Deploy.** `apps/web/vercel.json` adds the Cron Job that calls `/internal/outbox` every
-   minute (it retries order emails; new orders send straight away without it).
+5. **Deploy.**
 
 **Check:** the deployment finishes. Opening the `*.vercel.app` address shows "not found";
 that's expected, because the app only answers on its own domains.
@@ -189,6 +169,28 @@ show the sign-in pages. `https://foodweb.shop` shows "not found" until step 10.
 
 Follow `docs/runbooks/platform-owner.md`, with the issuer
 `https://<ref>.supabase.co/auth/v1`. Then sign in at `https://platform.foodweb.shop`.
+
+## 9a. Schedule the order-email safety net (Supabase Cron)
+
+New-order emails go out straight away. This run, every 2 minutes, retries emails that failed
+and sends any that were missed (see `docs/runbooks/order-notifications.md`). Do it once
+`https://admin.foodweb.shop/login` works.
+
+1. Supabase Dashboard → **Integrations → Vault** → *Add new secret*, twice:
+   - name `outbox_worker_url`, value `https://admin.foodweb.shop/internal/outbox`
+   - name `outbox_worker_secret`, value: the same as Vercel's `WORKER_SECRET`
+2. SQL Editor → paste and run `supabase/ops/20261231_outbox_schedule.sql`. It turns on
+   `pg_cron` and `pg_net`, refuses to continue if a secret is missing, and schedules two
+   jobs: `outbox-run` every 2 minutes, and a daily clean-up of Cron's run log.
+
+**Check** after a few minutes, in the SQL Editor:
+
+```sql
+select status_code, content, created from net._http_response order by created desc limit 3;
+```
+
+Each row should show `200` and counts like `{"tenants":1,"claimed":0,...}`. A `401` means the
+two secrets don't match; fix the Vault value (no rescheduling needed).
 
 ## 10. Set up Food Web
 
@@ -223,7 +225,7 @@ Follow `docs/runbooks/platform-owner.md`, with the issuer
 - [ ] Accept and complete it in the admin; tracking updates; record the cash; print the receipt
 - [ ] Upload an item photo: it shows on the storefront
 - [ ] Forgot password works on admin and platform
-- [ ] Vercel → **Cron Jobs**: `/internal/outbox` runs every minute with status 200
+- [ ] Supabase: `net._http_response` shows `200` every 2 minutes (step 9a)
 - [ ] Settings → Notifications shows no failed emails
 - [ ] Reports and the CSV downloads show the test order
 - [ ] Cancel the test order (or leave it; it only affects your own reports)
