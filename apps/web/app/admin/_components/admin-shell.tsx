@@ -23,7 +23,7 @@ type AdminNavItem = Omit<ShellNavItem, "href" | "key"> & {
 // Navigation follows permissions (spec 13.2). Pages still check access on the server.
 const NAV: AdminNavItem[] = [
   { key: "launch", label: "Get ready to open", path: "/launch", permission: "branding.manage", icon: CheckIcon, onlyWhile: "onboarding" },
-  { key: "dashboard", label: "Dashboard", path: null, permission: "order.read", icon: DashboardIcon },
+  { key: "dashboard", label: "Dashboard", path: "/dashboard", permission: "order.read", icon: DashboardIcon },
   { key: "orders", label: "Orders", path: "/orders", permission: "order.read", icon: OrdersIcon },
   { key: "reports", label: "Reports", path: "/reports", permission: "report.view", icon: ChartIcon },
   { key: "menu", label: "Menu", path: "/menu", permission: "menu.read", icon: MenuBookIcon },

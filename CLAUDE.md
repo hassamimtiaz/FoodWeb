@@ -78,7 +78,10 @@ from the logo and cover) and cropping before upload for item photos, logos and c
 both staff hosts (Supabase Auth emails a one-time link back to that host's `/auth/confirm`,
 which opens `/reset-password` with a 15-minute reset cookie; templates in `supabase/templates/`,
 production steps in `docs/runbooks/email-and-auth.md`; local emails land in Mailpit at
-http://127.0.0.1:54324). Staff logins are deferred by the project owner. Next: M5 (pilot release); its deployment steps wait until the project owner asks. Platform MFA is deferred
+http://127.0.0.1:54324), and the restaurant dashboard (`reports/dashboard.ts`, `order.read`:
+branch open state, queue and attention counts, latest orders; money only for front of house,
+sales only with `report.view`, from the same sales report; the start page for owners, admins and
+branch managers). Staff logins are deferred by the project owner. Next: M5 (pilot release); its deployment steps wait until the project owner asks. Platform MFA is deferred
 by the project owner; it must be built before any production deployment (spec requires
 MFA for platform owners).
 Build one milestone at a time; isolation tests come

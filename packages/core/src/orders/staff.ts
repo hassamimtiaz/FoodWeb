@@ -91,19 +91,19 @@ async function timeZone(db: Db, ctx: TenantContext): Promise<string> {
   return row.timezone;
 }
 
-// Columns every order view needs. `$1` is the tenant.
-const SUMMARY_COLUMNS = `
+// Columns every order view needs. `$1` is the tenant. Also used by the dashboard.
+export const SUMMARY_COLUMNS = `
   o.id, o.order_number::float8 as order_number, o.branch_id, b.name as branch_name, o.status, o.fulfillment_type,
   o.created_at, o.updated_at, o.customer_snapshot->>'name' as customer_name, o.total_minor::float8 as total, o.currency, o.payment_status,
   (select coalesce(sum(i.quantity), 0)::int from app.order_items i where i.tenant_id = o.tenant_id and i.order_id = o.id) as item_count`;
 
-type SummaryRow = {
+export type SummaryRow = {
   id: string; order_number: number; branch_id: string; branch_name: string; status: OrderStatus; fulfillment_type: OrderFulfillment;
   created_at: Date; updated_at: Date; customer_name: string; total: number; currency: string; item_count: number;
   payment_status: PaymentStatus;
 };
 
-const toSummary = (r: SummaryRow, showMoney: boolean): StaffOrderSummary => ({
+export const toSummary = (r: SummaryRow, showMoney: boolean): StaffOrderSummary => ({
   id: r.id, orderNumber: r.order_number, branchId: r.branch_id, branchName: r.branch_name, status: r.status,
   fulfillment: r.fulfillment_type, placedAt: r.created_at, updatedAt: r.updated_at, customerName: r.customer_name ?? "",
   itemCount: r.item_count, totalMinor: showMoney ? r.total : null, paymentStatus: showMoney ? r.payment_status : null, currency: r.currency,

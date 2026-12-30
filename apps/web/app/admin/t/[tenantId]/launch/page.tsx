@@ -4,7 +4,7 @@ import { forbidden } from "next/navigation";
 import { PUBLISH_CONFIRMATION, getLaunchChecklist, type LaunchCheck, type LaunchCheckKey, type Permission } from "@repo/core";
 import { Alert, Badge, Card, CardHeader, CheckIcon, CircleIcon, PageHeader, buttonStyles } from "@/components/ui";
 import { pools } from "@/lib/server/db";
-import { serverEnv } from "@/lib/server/env";
+import { storefrontUrl } from "@/lib/server/storefront-url";
 import { handleAppError, requireTenant } from "@/lib/server/session";
 import { AdminShell } from "../../../_components/admin-shell";
 import { PublishPanel } from "./publish-panel";
@@ -21,12 +21,6 @@ const FIX: Partial<Record<LaunchCheckKey, { path: string; label: string; permiss
   menu: { path: "/menu", label: "Menu", permission: "menu.read" },
   photos: { path: "/menu", label: "Menu", permission: "menu.read" },
 };
-
-/** The storefront's URL, on the same scheme and port as the admin. */
-function storefrontUrl(host: string): string {
-  const admin = new URL(serverEnv().ADMIN_URL);
-  return `${admin.protocol}//${host}${admin.port ? `:${admin.port}` : ""}`;
-}
 
 export default async function LaunchPage({ params }: PageProps<"/admin/t/[tenantId]/launch">) {
   const { tenantId } = await params;

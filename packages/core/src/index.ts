@@ -93,3 +93,4 @@ export {
   type DeliveryProblem, type NotificationSettings, type NotificationSettingsInput,
 } from "./notifications/settings";
 export { MAX_REPORT_DAYS, getSalesReport, type SalesReport, type SalesReportInput } from "./reports/sales";
+export { getDashboard, type Dashboard, type DashboardBranchStatus } from "./reports/dashboard";

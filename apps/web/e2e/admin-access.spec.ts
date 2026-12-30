@@ -12,13 +12,15 @@ async function signIn(page: Page, email: string, next = "/") {
   await page.getByRole("button", { name: "Sign in" }).click();
 }
 
-test("an owner sees only their business and its menu", async ({ page }) => {
+test("an owner sees only their business, starting on its dashboard, and its menu", async ({ page }) => {
   await signIn(page, "owner.grill@example.test");
   await expect(page.getByRole("heading", { name: "Your businesses" })).toBeVisible();
   await expect(page.getByRole("link", { name: /Test Grill/ })).toBeVisible();
   await expect(page.getByRole("link", { name: /Test Pizza/ })).toHaveCount(0);
 
   await page.getByRole("link", { name: /Test Grill/ }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Dashboard" })).toBeVisible();
+  await page.getByRole("navigation").getByRole("link", { name: "Menu" }).first().click();
   await expect(page.getByRole("heading", { name: "Menu", exact: true })).toBeVisible();
   await expect(page.getByRole("link", { name: /Test Grill.*Switch business/ })).toBeVisible();
   await expect(page.getByRole("link", { name: "Grill Burger", exact: true })).toBeVisible();

@@ -127,7 +127,8 @@ async function readFacts(db: Db, tenantId: string): Promise<DataPlaneFacts> {
   };
 }
 
-async function readStorefrontHost(platform: pg.Pool, tenantId: string): Promise<string | null> {
+/** The business's primary active storefront address. Also used by the dashboard. */
+export async function readStorefrontHost(platform: pg.Pool, tenantId: string): Promise<string | null> {
   const { rows } = await platform.query<{ hostname: string }>(
     `select hostname from platform.tenant_domains
       where tenant_id = $1 and type = 'platform_subdomain' and status = 'active'

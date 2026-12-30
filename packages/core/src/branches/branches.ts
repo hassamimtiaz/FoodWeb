@@ -61,7 +61,8 @@ async function timeZone(db: Db, ctx: TenantContext): Promise<string> {
 
 const time = (t: string) => t.slice(0, 5); // Postgres returns "HH:MM:SS"
 
-async function load(db: Db, ctx: TenantContext, branchIds: string[] | "all"): Promise<AdminBranch[]> {
+/** Branches with hours and coming closures; no permission check (callers check). Also used by the dashboard. */
+export async function loadBranches(db: Db, ctx: TenantContext, branchIds: string[] | "all"): Promise<AdminBranch[]> {
   const scope = branchIds === "all" ? null : branchIds;
   const branches = (await db.query(
     `select id, name, slug, address, active, pickup_enabled, delivery_enabled, min_order_minor::float8 as min_order,
@@ -90,13 +91,13 @@ async function load(db: Db, ctx: TenantContext, branchIds: string[] | "all"): Pr
 
 /** Branches this person manages, with their hours and coming closures. */
 export async function listBranches(router: DeploymentRouter, ctx: TenantContext): Promise<AdminBranch[]> {
-  return manage(router, ctx, (db) => load(db, ctx, ctx.allowedBranchIds === "all" ? "all" : [...ctx.allowedBranchIds]));
+  return manage(router, ctx, (db) => loadBranches(db, ctx, ctx.allowedBranchIds === "all" ? "all" : [...ctx.allowedBranchIds]));
 }
 
 export async function getBranch(router: DeploymentRouter, ctx: TenantContext, branchId: string): Promise<AdminBranch> {
   requirePermission(ctx, "branch.manage");
   if (!UUID.test(branchId) || !inScope(ctx, branchId)) throw notFound();
-  const [branch] = await manage(router, ctx, (db) => load(db, ctx, [branchId]));
+  const [branch] = await manage(router, ctx, (db) => loadBranches(db, ctx, [branchId]));
   if (!branch) throw notFound();
   return branch;
 }

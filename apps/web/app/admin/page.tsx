@@ -10,9 +10,6 @@ import { SignOutButton } from "@/components/auth/sign-out-button";
 
 export const metadata: Metadata = { title: "Your businesses", robots: { index: false } };
 
-// Roles whose work is the order queue start there; everyone else starts on the menu.
-const ORDER_FIRST: ReadonlySet<string> = new Set(["cashier", "kitchen"]);
-
 /** Business picker (spec 13.2): only the signed-in person's own active memberships. */
 export default async function BusinessesPage() {
   const principal = await requirePrincipal("/");
@@ -52,7 +49,7 @@ export default async function BusinessesPage() {
               return (
                 <li key={b.tenantId}>
                   <Link
-                    href={`/t/${b.tenantId}/${ORDER_FIRST.has(b.role) ? "orders" : "menu"}`}
+                    href={`/t/${b.tenantId}`} // The business's start page picks dashboard, orders or menu by role.
                     className={cn(
                       cardStyles,
                       "group flex h-full flex-col p-5 transition-[border-color,box-shadow,transform]",
