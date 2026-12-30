@@ -41,8 +41,9 @@ addresses ending in `.test` are never sent).
    email* on. (Signing up gives no access by itself; only an accepted invite does.)
 2. **Authentication → URL Configuration:**
    - *Site URL:* `https://admin.<platform domain>`
-   - *Redirect URLs:* add `https://admin.<platform domain>/auth/confirm` and
-     `https://platform.<platform domain>/auth/confirm` (password reset on the platform console)
+   - *Redirect URLs:* add `https://admin.<platform domain>/auth/confirm**` and
+     `https://platform.<platform domain>/auth/confirm**` (the `**` lets the sign-up link carry
+     `?next=<invite page>`; the platform one is for password reset on the platform console)
 3. **Authentication → Emails → SMTP Settings:** enable custom SMTP with Resend, so
    confirmation emails aren't limited by Supabase's test sender:
    host `smtp.resend.com`, port `465`, username `resend`, password = a Resend **sending** key,
@@ -51,9 +52,14 @@ addresses ending in `.test` are never sent).
    paste the body of `supabase/templates/recovery.html` (it links back to our own
    `/auth/confirm` with a one-time `token_hash`, so the link works on any device). The default
    template doesn't, and reset links would fail.
-5. **Authentication → Emails → Notifications → Password changed:** turn it on, subject
+5. **Authentication → Emails → Templates → Confirm signup:** subject `Confirm your email`;
+   paste the body of `supabase/templates/confirmation.html`. Like the reset email, its link
+   comes back to our `/auth/confirm` with a one-time `token_hash`, so a new owner can confirm
+   on their phone even if they signed up on a computer. (Local Supabase doesn't ask for
+   confirmation, so this template is only exercised in production: check it in step 5.)
+6. **Authentication → Emails → Notifications → Password changed:** turn it on, subject
    `Your password was changed`, body from `supabase/templates/password-changed.html`.
-6. **Authentication → Sign In / Providers → Email:** *Email OTP expiration* 3600 seconds (reset
+7. **Authentication → Sign In / Providers → Email:** *Email OTP expiration* 3600 seconds (reset
    links work for 1 hour, as the email says).
 
 The local stack reads the same templates and redirect URLs from `supabase/config.jsonc`; after

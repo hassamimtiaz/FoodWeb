@@ -292,6 +292,11 @@
       // (the default link only works in the browser that asked). No brand in the template;
       // production uses the same file, pasted in the dashboard (docs/runbooks/email-and-auth.md).
       "template": {
+        // Sign-up confirmation, same idea. Only used where Confirm email is on (production).
+        "confirmation": {
+          "subject": "Confirm your email",
+          "content_path": "./supabase/templates/confirmation.html"
+        },
         "recovery": {
           "subject": "Reset your password",
           "content_path": "./supabase/templates/recovery.html"

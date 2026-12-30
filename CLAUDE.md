@@ -127,6 +127,8 @@ before more tenant features.
 - `pnpm db:schema`: regenerate `supabase/full_schema.sql` after adding a migration
 - `pnpm db:status`, `pnpm db:check`: read-only views of production migrations
 - `pnpm db:push`: apply migrations to production. **Project owner only, never Claude.**
+- Going live: `docs/runbooks/deploy-production.md` (Vercel + hosted Supabase, all on
+  foodweb.shop for the pilot), done by the project owner by hand.
 
 ## Database rules
 

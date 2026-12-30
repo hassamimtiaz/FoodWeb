@@ -131,8 +131,8 @@ async function readFacts(db: Db, tenantId: string): Promise<DataPlaneFacts> {
 export async function readStorefrontHost(platform: pg.Pool, tenantId: string): Promise<string | null> {
   const { rows } = await platform.query<{ hostname: string }>(
     `select hostname from platform.tenant_domains
-      where tenant_id = $1 and type = 'platform_subdomain' and status = 'active'
-      order by is_primary desc, hostname limit 1`,
+      where tenant_id = $1 and status = 'active'
+      order by is_primary desc, type = 'platform_subdomain' desc, hostname limit 1`,
     [tenantId],
   );
   return rows[0]?.hostname ?? null;

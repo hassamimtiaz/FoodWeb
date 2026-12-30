@@ -18,10 +18,12 @@ by a scheduled run that retries failures. This page is for the project owner.
 
 1. Set `WORKER_SECRET` in the host's environment settings (never in a file). The app won't
    start outside development without it.
-2. Schedule a call to the admin host's `/internal/outbox` every minute with the header
-   `Authorization: Bearer <WORKER_SECRET>`. On Vercel: a Cron Job on that path, and
-   `CRON_SECRET` set to the same value as `WORKER_SECRET` (Vercel sends `CRON_SECRET` in that
-   header). Check that the plan allows once-a-minute jobs.
+2. Schedule a call to `/internal/outbox` every minute with the header
+   `Authorization: Bearer <WORKER_SECRET>`. On Vercel this is `apps/web/vercel.json` (a Cron
+   Job every minute, Pro plan) plus `CRON_SECRET` set to the same value as `WORKER_SECRET`
+   (Vercel sends `CRON_SECRET` in that header). Vercel calls the deployment's own address, not
+   the admin host, so `proxy.ts` sends that one path to the admin route when the request comes
+   from Vercel Cron (user agent `vercel-cron/…`); the secret is still required.
 3. Apply migration `20270104000100_app_notifications.sql` with the others (`pnpm db:push`).
    It only adds columns, a table and grants.
 4. Check: place a test order with your own email at checkout and an alert address set on

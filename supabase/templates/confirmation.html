@@ -1,0 +1,8 @@
+<!-- Sign-up confirmation email (Supabase Auth "Confirm signup" template). No brand: the
+     product name will change and comes from config, never code. The link returns to our own
+     /auth/confirm with a one-time token_hash, so it works on any device (the default link only
+     works in the browser that signed up). The return address already carries ?next=<invite>. -->
+<h2>Confirm your email</h2>
+<p>Confirm {{ .Email }} to finish creating your account.</p>
+<p><a href="{{ .RedirectTo }}&amp;token_hash={{ .TokenHash }}&amp;type=email">Confirm email</a></p>
+<p>If you didn't create an account, you can ignore this email.</p>
