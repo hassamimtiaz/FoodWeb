@@ -51,6 +51,8 @@ export type PublicCategory = { id: string; name: string; slug: string; items: Pu
 export type Storefront = {
   theme: Theme;
   logoAssetId: string | null;
+  /** Wide banner photo for the hero; null shows the brand colours instead. */
+  coverAssetId: string | null;
   contact: PublicContact;
   currency: string;
   timeZone: string;
@@ -81,8 +83,10 @@ async function load(db: Db, tenantId: string, name: string, branding: "published
   )).rows[0];
   const brand = (await db.query(
     branding === "published"
-      ? "select published_json as theme, published_logo_asset_id as logo from app.branding where tenant_id = $1"
-      : "select draft_json as theme, draft_logo_asset_id as logo from app.branding where tenant_id = $1",
+      ? `select published_json as theme, published_logo_asset_id as logo, published_cover_asset_id as cover
+           from app.branding where tenant_id = $1`
+      : `select draft_json as theme, draft_logo_asset_id as logo, draft_cover_asset_id as cover
+           from app.branding where tenant_id = $1`,
     [tenantId],
   )).rows[0];
   const parsed = themeSchema.safeParse(brand?.theme);
@@ -152,6 +156,7 @@ async function load(db: Db, tenantId: string, name: string, branding: "published
   return {
     theme: parsed.success ? parsed.data : defaultTheme(name),
     logoAssetId: brand?.logo && readyImages.has(brand.logo) ? brand.logo : null,
+    coverAssetId: brand?.cover && readyImages.has(brand.cover) ? brand.cover : null,
     contact: {
       phone: settings?.contact_phone ?? null, whatsapp: settings?.contact_whatsapp ?? null,
       email: settings?.contact_email ?? null, address: settings?.contact_address ?? null,
@@ -184,8 +189,8 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export const PUBLIC_IMAGE_TTL_SECONDS = 600;
 
 /**
- * A short-lived link for an image customers may see on this storefront: the published logo,
- * or the photo of an item on the public menu. Anything else (drafts, other businesses' or
+ * A short-lived link for an image customers may see on this storefront: the published logo
+ * or cover photo, or the photo of an item on the public menu. Anything else (drafts, other businesses' or
  * hidden items' images) is null.
  */
 export async function publicImageUrl(deps: MediaDeps, site: Site, assetId: string): Promise<string | null> {
@@ -194,7 +199,8 @@ export async function publicImageUrl(deps: MediaDeps, site: Site, assetId: strin
     (await db.query<{ storage_key: string }>(
       `select a.storage_key from app.media_assets a
         where a.tenant_id = $1 and a.id = $2 and a.status = 'ready'
-          and (exists (select 1 from app.branding b where b.tenant_id = a.tenant_id and b.published_logo_asset_id = a.id)
+          and (exists (select 1 from app.branding b where b.tenant_id = a.tenant_id 
+                         and a.id in (b.published_logo_asset_id, b.published_cover_asset_id))
                or exists (select 1 from app.menu_items i
                             join app.categories c on c.tenant_id = i.tenant_id and c.id = i.category_id
                            where i.tenant_id = a.tenant_id and i.image_asset_id = a.id and i.published

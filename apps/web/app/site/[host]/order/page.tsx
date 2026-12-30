@@ -21,8 +21,8 @@ export default async function OrderPage({ params }: PageProps<"/site/[host]/orde
   return (
     <BrandFrame theme={storefront.theme} className="flex min-h-dvh flex-1 flex-col">
       <BrandHeader theme={storefront.theme} logoUrl={logoUrl} />
-      <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-8 sm:px-6">
-        <TrackOrder timeZone={storefront.timeZone} />
+      <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-8 sm:px-6 sm:py-10">
+        <TrackOrder timeZone={storefront.timeZone} phone={storefront.contact.phone} />
       </main>
     </BrandFrame>
   );

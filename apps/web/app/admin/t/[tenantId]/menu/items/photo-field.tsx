@@ -17,7 +17,8 @@ export function PhotoField({ tenantId, initial, error, onBusyChange }: {
       finish={(assetId) => finishPhotoUploadAction(tenantId, assetId)}
       noun="photo"
       alt="Item photo"
-      hint="JPEG, PNG or WebP, up to 5 MB, at least 200 × 200 pixels. Square photos look best."
+      hint="JPEG, PNG or WebP, at least 200 × 200 pixels. You'll crop it to a square before it uploads."
+      crop={{ shapes: [{ label: "Square", ratio: 1 }], minWidth: 200, minHeight: 200, maxOutput: 1600, format: "jpeg" }}
       error={error}
       onBusyChange={onBusyChange}
     />

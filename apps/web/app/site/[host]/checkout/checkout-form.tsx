@@ -5,12 +5,13 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import type { OrderingState, Quote } from "@repo/core";
 import { formatMoney } from "@repo/core/money";
-import { cn } from "@/components/ui";
-import { brandButton } from "../../../_storefront/add-to-cart";
+import { BagIcon, CheckIcon, ScooterIcon, cn } from "@/components/ui";
+import { brandButton } from "../../../_storefront/brand-button";
 import { clearCart, rememberOrder, removeLine, setQuantity, useCart } from "../../../_storefront/cart";
 import { placeOrderAction, quoteAction } from "../actions";
 
 const corner: CSSProperties = { borderRadius: "var(--brand-radius)" };
+const card = "rounded-[calc(var(--brand-radius)+4px)] border border-line bg-surface p-5 shadow-sm sm:p-6";
 
 export type CheckoutBranch = { id: string; name: string; address: string | null; pickupEnabled: boolean; deliveryEnabled: boolean };
 type Fulfillment = "pickup" | "delivery";
@@ -126,8 +127,10 @@ export function CheckoutForm({ branches, currency, maxQuantity }: { branches: Ch
   if (placed) return <p role="status" className="py-12 text-center font-semibold">Order placed. Opening your order…</p>;
   if (cart.lines.length === 0) {
     return (
-      <div className="py-12 text-center">
-        <p className="font-semibold">Your cart is empty.</p>
+      <div className={cn(card, "mx-auto max-w-md py-12 text-center")}>
+        <span className="mx-auto grid size-16 place-items-center rounded-full bg-subtle"><BagIcon className="size-7" /></span>
+        <p className="mt-4 text-lg font-bold">Your cart is empty.</p>
+        <p className="mt-1 text-sm opacity-75">Pick something tasty from the menu first.</p>
         <Link href="/" className={brandButton("primary", "mt-4")} style={corner}>Back to the menu</Link>
       </div>
     );
@@ -137,16 +140,16 @@ export function CheckoutForm({ branches, currency, maxQuantity }: { branches: Ch
 
   return (
     <form className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_22rem]" onSubmit={(e) => { e.preventDefault(); submit(); }} noValidate>
-      <div className="space-y-8">
-        <section aria-labelledby="cart-heading">
+      <div className="space-y-6">
+        <section aria-labelledby="cart-heading" className={card}>
           <h2 id="cart-heading" className="mb-3 text-lg font-bold">Your cart</h2>
-          <ul className="divide-y divide-line border border-line bg-surface" style={corner}>
+          <ul className="-mx-5 -mb-5 divide-y divide-line border-t border-line sm:-mx-6 sm:-mb-6">
             {cart.lines.map((l, i) => {
               const priced = quote?.lines[i];
               const error = quoteError?.lines[i] ?? fields[`lines.${i}`];
               return (
-                <li key={l.key} className="flex flex-wrap items-start gap-3 p-4" aria-label={l.name}>
-                  <div className="min-w-0 flex-1">
+                <li key={l.key} className="flex flex-wrap items-start gap-3 px-5 py-4 sm:px-6" aria-label={l.name}>
+                  <div className="min-w-0 basis-full sm:basis-auto sm:flex-1">
                     <p className="font-semibold">{l.name}</p>
                     {l.detail && <p className="text-sm opacity-80">{l.detail}</p>}
                     {error && <p role="alert" className="mt-1 text-sm font-semibold">{error}</p>}
@@ -158,7 +161,7 @@ export function CheckoutForm({ branches, currency, maxQuantity }: { branches: Ch
                     <button type="button" className={brandButton("secondary", "size-8 px-0 py-0")} style={corner} aria-label={`More ${l.name}`}
                       disabled={l.quantity >= maxQuantity} onClick={() => setQuantity(l.key, l.quantity + 1)}>+</button>
                   </div>
-                  <div className="w-24 text-right">
+                  <div className="ml-auto w-24 text-right">
                     <p className="font-semibold tabular-nums">{formatMoney(priced?.lineTotalMinor ?? l.unitPriceMinor * l.quantity, currency)}</p>
                     <button type="button" className="text-sm underline underline-offset-2" onClick={() => removeLine(l.key)} aria-label={`Remove ${l.name}`}>Remove</button>
                   </div>
@@ -168,7 +171,7 @@ export function CheckoutForm({ branches, currency, maxQuantity }: { branches: Ch
           </ul>
         </section>
 
-        <section aria-labelledby="how-heading" className="space-y-4">
+        <section aria-labelledby="how-heading" className={cn(card, "space-y-4")}>
           <h2 id="how-heading" className="text-lg font-bold">How do you want it?</h2>
           {branches.length > 1 && (
             <BrandField label="Branch" error={fields.branchId}>
@@ -181,19 +184,29 @@ export function CheckoutForm({ branches, currency, maxQuantity }: { branches: Ch
           )}
           <fieldset>
             <legend className="mb-2 text-sm font-semibold">Pickup or delivery</legend>
-            <div className="flex flex-wrap gap-2">
-              {(["pickup", "delivery"] as const).filter((m) => branch?.[m === "pickup" ? "pickupEnabled" : "deliveryEnabled"]).map((m) => (
-                <label key={m} className={cn("flex cursor-pointer items-center gap-2 border px-4 py-2 text-sm font-semibold", fulfillment === m ? "border-accent" : "border-line")} style={corner}>
-                  <input type="radio" name="fulfillment" value={m} checked={fulfillment === m} onChange={() => setMethod(m)} className="accent-accent" />
-                  {m === "pickup" ? "Pickup" : "Delivery"}
-                </label>
-              ))}
+            <div className="grid gap-3 sm:grid-cols-2">
+              {(["pickup", "delivery"] as const).filter((m) => branch?.[m === "pickup" ? "pickupEnabled" : "deliveryEnabled"]).map((m) => {
+                const Icon = m === "pickup" ? BagIcon : ScooterIcon;
+                const on = fulfillment === m;
+                return (
+                  <label key={m} className={cn("relative flex cursor-pointer items-center gap-3 border-2 p-4 transition has-focus-visible:ring-4 has-focus-visible:ring-accent/30", on ? "border-accent bg-accent/10" : "border-line hover:border-line-strong")} style={corner}>
+                    {/* Invisible, but covering the whole tile, so a tap anywhere selects it. */}
+                    <input type="radio" name="fulfillment" value={m} checked={on} onChange={() => setMethod(m)} className="absolute inset-0 size-full cursor-pointer opacity-0" />
+                    <span className={cn("grid size-11 shrink-0 place-items-center rounded-full", on ? "bg-accent text-accent-fg" : "bg-subtle")}><Icon className="size-5" /></span>
+                    <span>
+                      <span className="block font-bold">{m === "pickup" ? "Pickup" : "Delivery"}</span>
+                      <span className="block text-sm opacity-75">{m === "pickup" ? "Collect it from the restaurant" : "Brought to your door"}</span>
+                    </span>
+                    {on && <CheckIcon aria-hidden="true" className="absolute top-3 right-3 size-5" />}
+                  </label>
+                );
+              })}
             </div>
             {fulfillment === "pickup" && branch?.address && <p className="mt-2 text-sm">Pick up from {branch.name}: {branch.address}</p>}
           </fieldset>
         </section>
 
-        <section aria-labelledby="details-heading" className="space-y-4">
+        <section aria-labelledby="details-heading" className={cn(card, "space-y-4")}>
           <h2 id="details-heading" className="text-lg font-bold">Your details</h2>
           <div className="grid gap-4 sm:grid-cols-2">
             <BrandField label="Name" error={fields["customer.name"]}>
@@ -217,8 +230,8 @@ export function CheckoutForm({ branches, currency, maxQuantity }: { branches: Ch
         </section>
       </div>
 
-      <aside aria-label="Order total" className="lg:sticky lg:top-6 lg:self-start">
-        <div className="space-y-3 border border-line bg-surface p-5" style={corner}>
+      <aside aria-label="Order total" className="lg:sticky lg:top-24 lg:self-start">
+        <div className={cn(card, "space-y-3")}>
           <h2 className="text-lg font-bold">Total</h2>
           {quote ? (
             <dl className="space-y-1.5 text-sm">
@@ -237,8 +250,9 @@ export function CheckoutForm({ branches, currency, maxQuantity }: { branches: Ch
           {ordering && !ordering.open && <p className="text-sm font-semibold" role="status">{ordering.message}</p>}
           <p className="text-sm">Pay cash {fulfillment === "pickup" ? "when you pick up" : "on delivery"}.</p>
           {notice && <p role="alert" className={cn("border p-3 text-sm", notice.tone === "error" ? "border-ink font-semibold" : "border-accent")} style={corner}>{notice.text}</p>}
-          <button type="submit" className={brandButton("primary", "w-full")} style={corner} disabled={!canPlace} aria-disabled={!canPlace}>
-            {placing ? "Placing your order…" : "Place order"}
+          <button type="submit" className={brandButton("primary", "w-full justify-between py-3.5 text-base")} disabled={!canPlace} aria-disabled={!canPlace}>
+            <span>{placing ? "Placing your order…" : "Place order"}</span>
+            {quote && !placing && <span className="tabular-nums">{formatMoney(quote.totalMinor, quote.currency)}</span>}
           </button>
         </div>
       </aside>
@@ -246,7 +260,7 @@ export function CheckoutForm({ branches, currency, maxQuantity }: { branches: Ch
   );
 }
 
-const inputClass = "block w-full border border-line bg-canvas px-3 py-2 text-sm text-ink focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-accent/30";
+const inputClass = "block w-full border border-line-strong bg-canvas px-3.5 py-2.5 text-sm text-ink transition focus-visible:border-accent focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-accent/20";
 
 function BrandField({ label, error, children }: { label: string; error?: string; children: (id: string, describedBy?: string) => ReactNode }) {
   const id = `f-${label.toLowerCase().replace(/[^a-z]+/g, "-")}`;

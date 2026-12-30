@@ -1,4 +1,5 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
+import { headers } from "next/headers";
 import { notFound } from "next/navigation";
 import { MAX_QUANTITY_PER_LINE } from "@repo/core";
 import { Card, EmptyState, StoreIcon } from "@/components/ui";
@@ -15,12 +16,31 @@ export async function generateMetadata({ params }: PageProps<"/site/[host]">): P
   if (!loaded) return { title: "Page not found", robots: { index: false } };
   const { site, storefront } = loaded;
   if (!storefront) return { title: "Coming soon", robots: { index: false } };
+  // Shared links need absolute image addresses: this storefront's own address.
+  const h = await headers();
+  const proto = h.get("x-forwarded-proto") ?? (process.env.NODE_ENV === "production" ? "https" : "http");
   return {
+    metadataBase: new URL(`${proto}://${h.get("host") ?? site.hostname}`),
     title: storefront.theme.brandName,
     description: storefront.theme.tagline || undefined,
+    // The logo as the tab icon, and the cover (or logo) when the link is shared.
+    icons: storefront.logoAssetId ? { icon: mediaUrl(storefront.logoAssetId), apple: mediaUrl(storefront.logoAssetId) } : undefined,
+    openGraph: {
+      title: storefront.theme.brandName,
+      description: storefront.theme.tagline || undefined,
+      siteName: storefront.theme.brandName,
+      type: "website",
+      images: [storefront.coverAssetId, storefront.logoAssetId].filter((id): id is string => !!id).slice(0, 1).map(mediaUrl),
+    },
     // Only an open (active) storefront may be indexed (spec 13.3).
     robots: site.status === "active" ? undefined : { index: false },
   };
+}
+
+/** The phone's browser bar takes the colour of the storefront's top bar. */
+export async function generateViewport({ params }: PageProps<"/site/[host]">): Promise<Viewport> {
+  const loaded = await loadSite((await params).host);
+  return loaded?.storefront ? { themeColor: loaded.storefront.theme.secondaryColor } : {};
 }
 
 export default async function StorefrontPage({ params }: PageProps<"/site/[host]">) {

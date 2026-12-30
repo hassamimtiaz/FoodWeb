@@ -81,3 +81,19 @@ validated when branding is saved. Admin components then render in the restaurant
 without changes. `themeTokens()` in `@repo/core/branding-theme` builds those tokens from a
 validated theme; the branding preview in Settings already uses it. Brand colours arrive as
 data, never as literals in code, so the colour lint still applies.
+
+The storefront's own pieces live in `app/_storefront/` (header, hero, menu with search and
+category tabs, item sheet, cart panel and bar, footer). Use `brandButton()` from
+`app/_storefront/brand-button.ts` for storefront buttons: it uses the brand tokens only, and
+its alignment, padding and corners give way to ones passed in `className` (`cn` only joins
+classes, it doesn't resolve conflicts). `kind: "onPanel"` is for buttons on the dark brand bar.
+Corners follow the brand with `rounded-(--brand-radius)`. Storefront icons: `BagIcon`,
+`ClockIcon`, `MapPinIcon`, `PhoneIcon`, `ChatIcon`, `SearchIcon`, `MinusIcon`, `ScooterIcon`.
+
+### Image uploads with cropping
+
+`ImageUploadField` (`app/admin/_components/`) takes an optional `crop` (`CropOptions`): a
+chosen file opens `ImageCropper` first, and only the cropped part (drawn on a canvas, PNG
+for logos, JPEG for photos) is uploaded. The server still checks and re-encodes every upload
+(ADR-021). Item photos crop to a square, logos to any shape, square or wide, cover photos to
+a 2:1 banner at least 800 pixels wide.

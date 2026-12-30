@@ -1,194 +1,382 @@
+import Link from "next/link";
 import type { CSSProperties, ReactNode } from "react";
-import type { PublicBranch, PublicItem, Storefront } from "@repo/core";
+import type { PublicBranch, Storefront } from "@repo/core";
 import { themeTokens, type Theme } from "@repo/core/branding-theme";
-import { WEEKDAY_NAMES, addDays, localTime, openState } from "@repo/core/hours";
-import { describeSelectionRule } from "@repo/core/menu-rules";
+import { WEEKDAYS, WEEKDAY_NAMES, addDays, localTime, openState } from "@repo/core/hours";
 import { formatMoney } from "@repo/core/money";
-import { cn } from "@/components/ui";
-import { AddToCart } from "./add-to-cart";
-import { CartBar } from "./cart-bar";
+import {
+  BagIcon, ChatIcon, ClockIcon, MailIcon, MapPinIcon, PhoneIcon, ScooterIcon, cn,
+} from "@/components/ui";
+import { brandButton } from "./brand-button";
+import { CartBar, CartButton, CartPanel, LastOrderLink } from "./cart-panel";
 import { FONT_FAMILY } from "./fonts";
+import { MenuBrowser } from "./menu-browser";
 
 // The "modern" storefront template (spec 13.3): configuration-driven, no per-restaurant code.
 // It fills the design-system tokens from the theme (components/ui/README.md, "Storefronts"),
 // so brand colours arrive as data and contrast was checked when the branding was saved.
 
-const corner: CSSProperties = { borderRadius: "var(--brand-radius)" };
-
 /** Root element carrying the brand's colours, font and corners. */
 export function BrandFrame({ theme, className, children }: { theme: Theme; className?: string; children: ReactNode }) {
   const style = { ...themeTokens(theme), fontFamily: FONT_FAMILY[theme.font] } as CSSProperties;
-  return <div style={style} className={cn("bg-canvas text-ink", className)}>{children}</div>;
+  return <div style={style} className={cn("bg-canvas text-ink antialiased", className)}>{children}</div>;
 }
 
-export function BrandHeader({ theme, logoUrl }: { theme: Theme; logoUrl?: string }) {
+function Monogram({ theme, className }: { theme: Theme; className?: string }) {
   return (
-    <header className="bg-panel text-panel-fg">
-      <div className="mx-auto flex max-w-5xl items-center gap-3 px-4 py-4 sm:px-6">
-        {logoUrl ? (
-          // A plain <img>: the link is short-lived and signed.
-          // eslint-disable-next-line @next/next/no-img-element
-          <img src={logoUrl} alt={`${theme.brandName} logo`} className="h-10 w-auto max-w-32 object-contain" />
+    <span aria-hidden="true" className={cn("grid place-items-center rounded-(--brand-radius) bg-accent font-extrabold text-accent-fg", className)}>
+      {theme.brandName.trim().charAt(0).toUpperCase() || "?"}
+    </span>
+  );
+}
+
+/**
+ * The bar at the top of every storefront page: logo and name (a link home, except in the
+ * staff preview), and on the menu page the open status and the cart.
+ */
+export function BrandHeader({ theme, logoUrl, homeHref = "/", status, cart = false }: {
+  theme: Theme;
+  logoUrl?: string;
+  /** Null in the staff preview, where "/" is the admin. */
+  homeHref?: string | null;
+  status?: { short: string; open: boolean };
+  cart?: boolean;
+}) {
+  const identity = (
+    <>
+      {logoUrl ? (
+        // A plain <img>: the link is short-lived and signed.
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src={logoUrl} alt={`${theme.brandName} logo`} className="h-10 w-auto max-w-28 rounded-(--brand-radius) object-contain" />
+      ) : (
+        <Monogram theme={theme} className="size-10 text-lg" />
+      )}
+      <span className="truncate text-lg font-bold tracking-tight">{theme.brandName}</span>
+    </>
+  );
+  return (
+    <header className="sticky top-0 z-30 bg-panel text-panel-fg shadow-sm">
+      <div className="mx-auto flex h-16 max-w-6xl items-center gap-3 px-4 sm:px-6">
+        {homeHref ? (
+          <Link href={homeHref} className="flex min-w-0 items-center gap-3">{identity}</Link>
         ) : (
-          <span aria-hidden="true" className="grid size-10 place-items-center bg-accent text-lg font-bold text-accent-fg" style={corner}>
-            {theme.brandName.charAt(0).toUpperCase()}
-          </span>
+          <div className="flex min-w-0 items-center gap-3">{identity}</div>
         )}
-        <span className="truncate text-lg font-semibold">{theme.brandName}</span>
+        <div className="ml-auto flex shrink-0 items-center gap-3">
+          {status && <StatusPill status={status} className="hidden sm:inline-flex" />}
+          {cart && <LastOrderLink className="hidden text-panel-fg sm:inline" />}
+          {cart && <CartButton />}
+        </div>
       </div>
     </header>
   );
 }
 
-/** Open/closed in words, in the business's time zone. */
-function branchStatus(branch: PublicBranch, timeZone: string, now: Date): { text: string; open: boolean } {
-  if (branch.hours.length === 0) return { text: "Opening hours coming soon", open: false };
-  const state = openState(branch.hours, branch.closures, now, timeZone);
-  if (state.open) return { text: branch.orderingPaused ? `Open until ${state.closes.time} · not taking online orders right now` : `Open now · until ${state.closes.time}`, open: !branch.orderingPaused };
-  if (!state.opens) return { text: "Closed", open: false };
-  const today = localTime(now, timeZone).date;
-  const day = state.opens.date === today ? "" : state.opens.date === addDays(today, 1) ? "tomorrow " : `${WEEKDAY_NAMES[state.opens.weekday]} `;
-  return { text: `Closed · opens ${day}${state.opens.time}`, open: false };
-}
-
-function priceText(item: PublicItem, currency: string): string {
-  if (item.sizes.length === 0) return formatMoney(item.priceMinor, currency);
-  const prices = item.sizes.map((s) => s.priceMinor);
-  const [low, high] = [Math.min(...prices), Math.max(...prices)];
-  return low === high ? formatMoney(low, currency) : `From ${formatMoney(low, currency)}`;
-}
-
-function ItemCard({ item, currency, imageUrl, maxQuantity }: { item: PublicItem; currency: string; imageUrl?: string; maxQuantity?: number }) {
+function StatusPill({ status, className }: { status: { short: string; open: boolean }; className?: string }) {
   return (
-    <article className={cn("flex gap-4 border border-line bg-surface p-4", !item.available && "opacity-70")} style={corner} aria-label={item.name}>
-      <div className="min-w-0 flex-1">
-        <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-          <h3 className="font-semibold">{item.name}</h3>
-          <p className="font-semibold tabular-nums">{priceText(item, currency)}</p>
-        </div>
-        {!item.available && (
-          <p className="mt-1 inline-block border border-line-strong px-2 py-0.5 text-xs font-semibold" style={corner}>Sold out</p>
-        )}
-        {item.description && <p className="mt-1 text-sm leading-relaxed">{item.description}</p>}
-        {item.sizes.length > 0 && (
-          <p className="mt-2 text-sm">
-            {item.sizes.map((s) => `${s.name} ${formatMoney(s.priceMinor, currency)}`).join(" · ")}
-          </p>
-        )}
-        {item.optionGroups.map((g) => (
-          <p key={g.id} className="mt-1 text-sm">
-            <span className="font-medium">{g.name}</span> ({describeSelectionRule(g.minSelections, g.maxSelections).toLowerCase()}):{" "}
-            {g.options.map((o) => (o.priceDeltaMinor > 0 ? `${o.name} +${formatMoney(o.priceDeltaMinor, currency)}` : o.name)).join(", ")}
-          </p>
-        ))}
-        {maxQuantity !== undefined && item.available && (
-          <div className="mt-3"><AddToCart item={item} currency={currency} maxQuantity={maxQuantity} /></div>
-        )}
-      </div>
-      {imageUrl && (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img src={imageUrl} alt="" loading="lazy" className="size-24 shrink-0 bg-subtle object-cover sm:size-28" style={corner} />
-      )}
-    </article>
+    <span className={cn(
+      "inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-bold",
+      status.open ? "bg-accent text-accent-fg" : "bg-panel-fg/15 text-panel-fg",
+      className,
+    )}>
+      <span aria-hidden="true" className={cn("size-1.5 rounded-full", status.open ? "bg-accent-fg" : "bg-panel-fg/60")} />
+      {status.short}
+    </span>
   );
 }
 
-function Contact({ storefront }: { storefront: Storefront }) {
-  const { phone, whatsapp, email, address } = storefront.contact;
-  const digits = (n: string) => n.replace(/\D/g, "");
-  const links = [
-    phone && { href: `tel:${phone.replace(/[^\d+]/g, "")}`, label: `Call ${phone}` },
-    whatsapp && { href: `https://wa.me/${digits(whatsapp)}`, label: "WhatsApp" },
-    email && { href: `mailto:${email}`, label: email },
-  ].filter(Boolean) as { href: string; label: string }[];
-  if (links.length === 0 && !address) return null;
+type BranchStatus = {
+  /** For the branch card, e.g. "Open now · until 23:00". */
+  text: string;
+  /** For pills, e.g. "Open now" or "Closed". */
+  short: string;
+  /** Taking online orders right now. */
+  open: boolean;
+  /** When it opens next in words ("today at 17:00"), when closed. */
+  next: string | null;
+};
+
+/** Open/closed in words, in the business's time zone. */
+function branchStatus(branch: PublicBranch, timeZone: string, now: Date): BranchStatus {
+  if (branch.hours.length === 0) return { text: "Opening hours coming soon", short: "Closed", open: false, next: null };
+  const state = openState(branch.hours, branch.closures, now, timeZone);
+  if (state.open) {
+    return branch.orderingPaused
+      ? { text: `Open until ${state.closes.time} · not taking online orders right now`, short: "Orders paused", open: false, next: null }
+      : { text: `Open now · until ${state.closes.time}`, short: "Open now", open: true, next: null };
+  }
+  if (!state.opens) return { text: "Closed", short: "Closed", open: false, next: null };
+  const today = localTime(now, timeZone).date;
+  const day = state.opens.date === today ? "today" : state.opens.date === addDays(today, 1) ? "tomorrow" : WEEKDAY_NAMES[state.opens.weekday];
+  return { text: `Closed · opens ${day === "today" ? "" : `${day} `}${state.opens.time}`, short: "Closed", open: false, next: `${day} at ${state.opens.time}` };
+}
+
+const slotsText = (branch: PublicBranch, weekday: number) => {
+  const slots = branch.hours.filter((h) => h.weekday === weekday);
+  return slots.length ? slots.map((s) => `${s.opens}–${s.closes}`).join(", ") : "Closed";
+};
+
+const mapsUrl = (address: string) => `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(address)}`;
+const digits = (n: string) => n.replace(/\D/g, "");
+const external = { target: "_blank", rel: "noopener noreferrer" } as const;
+
+function fulfilmentChips(branches: PublicBranch[], currency: string): string[] {
+  if (branches.length !== 1) {
+    return [branches.some((b) => b.pickupEnabled) && "Pickup", branches.some((b) => b.deliveryEnabled) && "Delivery"].filter(Boolean) as string[];
+  }
+  const b = branches[0]!;
+  return [
+    b.pickupEnabled && "Pickup",
+    b.deliveryEnabled && (b.deliveryFeeMinor > 0 ? `Delivery ${formatMoney(b.deliveryFeeMinor, currency)}` : "Free delivery"),
+    b.minOrderMinor > 0 && `Min. order ${formatMoney(b.minOrderMinor, currency)}`,
+  ].filter(Boolean) as string[];
+}
+
+function Hero({ storefront, logoUrl, coverUrl, status }: {
+  storefront: Storefront; logoUrl?: string; coverUrl?: string; status: { short: string; open: boolean };
+}) {
+  const { theme } = storefront;
+  const phone = storefront.contact.phone;
   return (
-    <footer className="border-t border-line">
-      <div className="mx-auto max-w-5xl space-y-3 px-4 py-8 text-sm sm:px-6">
-        <h2 className="font-semibold">Contact</h2>
-        {address && <p className="whitespace-pre-line">{address}</p>}
-        {links.length > 0 && (
-          <ul className="flex flex-wrap gap-2">
-            {links.map((l) => (
-              <li key={l.href}>
-                <a href={l.href} className="inline-block border border-line-strong px-3 py-1.5 font-medium underline-offset-2 hover:underline" style={corner}
-                  {...(l.href.startsWith("https:") ? { target: "_blank", rel: "noopener noreferrer" } : {})}>
-                  {l.label}
-                </a>
-              </li>
-            ))}
-          </ul>
+    <section aria-label={`About ${theme.brandName}`} className="relative isolate overflow-hidden bg-panel text-panel-fg">
+      {coverUrl ? (
+        <>
+          {/* eslint-disable-next-line @next/next/no-img-element -- short-lived signed link */}
+          <img src={coverUrl} alt="" className="absolute inset-0 -z-10 size-full object-cover" />
+          <div aria-hidden="true" className="absolute inset-0 -z-10 bg-linear-to-t from-panel via-panel/70 to-panel/10" />
+        </>
+      ) : (
+        <div aria-hidden="true" className="absolute inset-0 -z-10">
+          <div className="absolute -top-32 -right-24 size-[30rem] rounded-full bg-accent/35 blur-3xl" />
+          <div className="absolute -bottom-40 -left-24 size-96 rounded-full bg-accent/20 blur-3xl" />
+          <div className="absolute inset-0 opacity-[0.07] [background-image:radial-gradient(currentColor_1px,transparent_1px)] [background-size:22px_22px]" />
+        </div>
+      )}
+      <div className={cn("mx-auto max-w-6xl px-4 sm:px-6", coverUrl ? "pt-40 pb-10 sm:pt-56 sm:pb-14" : "py-12 sm:py-20")}>
+        <div className="flex flex-col gap-5 sm:flex-row sm:items-end sm:gap-6">
+          {logoUrl ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={logoUrl} alt="" className="size-20 shrink-0 rounded-[calc(var(--brand-radius)+4px)] bg-canvas object-contain p-2 shadow-lg ring-4 ring-panel-fg/10 sm:size-28" />
+          ) : (
+            <Monogram theme={theme} className="size-20 text-4xl shadow-lg ring-4 ring-panel-fg/10 sm:size-28 sm:text-5xl" />
+          )}
+          <div className="min-w-0">
+            <h1 className="text-4xl font-extrabold tracking-tight text-balance sm:text-6xl">{theme.brandName}</h1>
+            {theme.tagline && <p className="mt-2 max-w-2xl text-lg text-balance opacity-90 sm:text-xl">{theme.tagline}</p>}
+          </div>
+        </div>
+        <ul className="mt-6 flex flex-wrap gap-2 text-sm font-semibold" aria-label="At a glance">
+          <li><StatusPill status={status} className="px-3.5 py-1.5 text-sm" /></li>
+          {fulfilmentChips(storefront.branches, storefront.currency).map((c) => (
+            <li key={c} className="rounded-full bg-panel-fg/15 px-3.5 py-1.5 backdrop-blur">{c}</li>
+          ))}
+        </ul>
+        <div className="mt-7 flex flex-wrap gap-3">
+          {storefront.menu.length > 0 && <a href="#menu" className={brandButton("primary", "px-6 py-3 text-base")}>See the menu</a>}
+          {phone && (
+            <a href={`tel:${phone.replace(/[^\d+]/g, "")}`} className={brandButton("onPanel", "px-5 py-3 text-base")}>
+              <PhoneIcon /> Call us
+            </a>
+          )}
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function BranchCard({ branch, status, storefront, now, showName }: {
+  branch: PublicBranch; status: BranchStatus; storefront: Storefront; now: Date; showName: boolean;
+}) {
+  const today = localTime(now, storefront.timeZone).weekday;
+  const address = branch.address ?? storefront.contact.address;
+  return (
+    <div className="rounded-[calc(var(--brand-radius)+4px)] border border-line bg-surface p-5 shadow-sm">
+      {showName && <h2 className="mb-2 text-lg font-bold">{branch.name}</h2>}
+      <div className="grid gap-4 sm:grid-cols-2">
+        <div className="flex gap-3">
+          <span className="grid size-10 shrink-0 place-items-center rounded-full bg-subtle"><ClockIcon className="size-5" /></span>
+          <div className="min-w-0 text-sm">
+            <p className="flex items-center gap-2 font-bold">
+              <span aria-hidden="true" className={cn("size-2 rounded-full", status.open ? "bg-accent" : "bg-line-strong")} />
+              {status.text}
+            </p>
+            {branch.hours.length > 0 && <p className="mt-0.5 opacity-75">Today: {slotsText(branch, today)}</p>}
+            {branch.hours.length > 0 && (
+              <details className="group mt-1">
+                <summary className="cursor-pointer font-semibold underline-offset-4 hover:underline">See all opening hours</summary>
+                <table className="mt-2 w-full max-w-xs text-sm">
+                  <tbody>
+                    {WEEKDAYS.map((d) => (
+                      <tr key={d} className={cn(d === today && "font-bold")}>
+                        <th scope="row" className="py-0.5 pr-4 text-left font-[inherit]">{WEEKDAY_NAMES[d]}</th>
+                        <td className="py-0.5 text-right tabular-nums">{slotsText(branch, d)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </details>
+            )}
+          </div>
+        </div>
+        {address && (
+          <div className="flex gap-3">
+            <span className="grid size-10 shrink-0 place-items-center rounded-full bg-subtle"><MapPinIcon className="size-5" /></span>
+            <div className="min-w-0 text-sm">
+              <p className="whitespace-pre-line">{address}</p>
+              <a href={mapsUrl(address)} {...external} className="mt-1 inline-block font-semibold underline-offset-4 hover:underline">Get directions</a>
+            </div>
+          </div>
         )}
+      </div>
+      <div className="mt-4 flex flex-wrap gap-2 border-t border-line pt-4 text-sm">
+        {branch.pickupEnabled && <span className="inline-flex items-center gap-1.5 rounded-full bg-subtle px-3 py-1 font-semibold"><BagIcon className="size-4" /> Pickup</span>}
+        {branch.deliveryEnabled && (
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-subtle px-3 py-1 font-semibold">
+            <ScooterIcon className="size-4" /> {branch.deliveryFeeMinor > 0 ? `Delivery ${formatMoney(branch.deliveryFeeMinor, storefront.currency)}` : "Free delivery"}
+          </span>
+        )}
+        {branch.minOrderMinor > 0 && <span className="rounded-full bg-subtle px-3 py-1 font-semibold">Minimum order {formatMoney(branch.minOrderMinor, storefront.currency)}</span>}
+      </div>
+    </div>
+  );
+}
+
+function contactLinks(storefront: Storefront) {
+  const { phone, whatsapp, email } = storefront.contact;
+  return [
+    phone && { href: `tel:${phone.replace(/[^\d+]/g, "")}`, label: phone, icon: PhoneIcon, external: false },
+    whatsapp && { href: `https://wa.me/${digits(whatsapp)}`, label: "WhatsApp", icon: ChatIcon, external: true },
+    email && { href: `mailto:${email}`, label: email, icon: MailIcon, external: false },
+  ].filter(Boolean) as { href: string; label: string; icon: typeof PhoneIcon; external: boolean }[];
+}
+
+function Footer({ storefront, logoUrl, now }: { storefront: Storefront; logoUrl?: string; now: Date }) {
+  const { theme } = storefront;
+  const links = contactLinks(storefront);
+  const branch = storefront.branches[0];
+  const today = localTime(now, storefront.timeZone).weekday;
+  const address = storefront.contact.address ?? branch?.address;
+  return (
+    <footer className="mt-16 bg-panel text-panel-fg">
+      <div className="mx-auto grid max-w-6xl gap-10 px-4 py-12 sm:px-6 md:grid-cols-3">
+        <div>
+          <div className="flex items-center gap-3">
+            {logoUrl ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={logoUrl} alt="" className="size-12 rounded-(--brand-radius) bg-canvas object-contain p-1" />
+            ) : (
+              <Monogram theme={theme} className="size-12 text-xl" />
+            )}
+            <p className="text-xl font-bold">{theme.brandName}</p>
+          </div>
+          {theme.tagline && <p className="mt-3 text-sm opacity-80">{theme.tagline}</p>}
+        </div>
+        {(address || (branch && branch.hours.length > 0)) && (
+          <div className="text-sm">
+            <h2 className="mb-3 text-sm font-bold tracking-wider uppercase opacity-70">Visit us</h2>
+            {address && <p className="whitespace-pre-line">{address}</p>}
+            {branch && branch.hours.length > 0 && (
+              <ul className="mt-3 space-y-0.5">
+                {WEEKDAYS.map((d) => (
+                  <li key={d} className={cn("flex justify-between gap-4", d === today ? "font-bold" : "opacity-80")}>
+                    <span>{WEEKDAY_NAMES[d]}</span><span className="tabular-nums">{slotsText(branch, d)}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        )}
+        {links.length > 0 && (
+          <div className="text-sm">
+            <h2 className="mb-3 text-sm font-bold tracking-wider uppercase opacity-70">Contact</h2>
+            <ul className="space-y-2">
+              {links.map((l) => (
+                <li key={l.href}>
+                  <a href={l.href} {...(l.external ? external : {})} className="inline-flex items-center gap-2 font-semibold underline-offset-4 hover:underline">
+                    <l.icon className="size-4" /> {l.label}
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+      </div>
+      <div className="border-t border-panel-fg/15">
+        <p className="mx-auto max-w-6xl px-4 py-5 text-xs opacity-70 sm:px-6">© {localTime(now, storefront.timeZone).date.slice(0, 4)} {theme.brandName}</p>
       </div>
     </footer>
   );
 }
 
-/** A restaurant's public page: identity, branch status, menu and contact details. */
-export function StorefrontView({ storefront, imageUrl, now = new Date(), ordering }: {
+/** A restaurant's public page: identity, branch status, menu, cart and contact details. */
+export function StorefrontView({ storefront, imageUrl, now = new Date(), ordering, homeHref = "/" }: {
   storefront: Storefront;
   /** The link for an image id, or undefined to leave the image out. */
   imageUrl: (assetId: string) => string | undefined;
   now?: Date;
   /** Set on the live storefront: Add buttons and the cart. Left out in the staff preview. */
   ordering?: { maxQuantity: number };
+  homeHref?: string | null;
 }) {
   const { theme, currency, timeZone } = storefront;
+  const logoUrl = storefront.logoAssetId ? imageUrl(storefront.logoAssetId) : undefined;
+  const coverUrl = storefront.coverAssetId ? imageUrl(storefront.coverAssetId) : undefined;
+  const statuses = storefront.branches.map((b) => branchStatus(b, timeZone, now));
+  const anyOpen = statuses.some((s) => s.open);
+  const paused = !anyOpen && statuses.some((s) => s.short === "Orders paused");
+  const overall = anyOpen ? { short: "Open now", open: true } : { short: paused ? "Orders paused" : "Closed", open: false };
+  const next = statuses.find((s) => s.next)?.next ?? null;
+  const closedText = anyOpen ? null : paused
+    ? "We're not taking online orders right now. Please check back soon."
+    : `We're closed right now.${next ? ` Ordering opens ${next}.` : ""}`;
+
+  const images: Record<string, string> = {};
+  for (const c of storefront.menu) for (const i of c.items) {
+    const url = i.imageAssetId ? imageUrl(i.imageAssetId) : undefined;
+    if (i.imageAssetId && url) images[i.imageAssetId] = url;
+  }
+
   return (
     <BrandFrame theme={theme} className="flex min-h-dvh flex-1 flex-col">
-      <BrandHeader theme={theme} logoUrl={storefront.logoAssetId ? imageUrl(storefront.logoAssetId) : undefined} />
-      <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-8 sm:px-6">
-        <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">{theme.brandName}</h1>
-        {theme.tagline && <p className="mt-2 text-lg">{theme.tagline}</p>}
+      <BrandHeader theme={theme} logoUrl={logoUrl} homeHref={homeHref} status={overall} cart={!!ordering} />
+      <Hero storefront={storefront} logoUrl={logoUrl} coverUrl={coverUrl} status={overall} />
 
-        <section aria-label="Branches" className="mt-6 grid gap-3 sm:grid-cols-2">
-          {storefront.branches.map((b) => {
-            const status = branchStatus(b, timeZone, now);
-            return (
-              <div key={b.id} className="border border-line bg-surface p-4" style={corner}>
-                {storefront.branches.length > 1 && <h2 className="font-semibold">{b.name}</h2>}
-                <p className="flex items-center gap-2 text-sm font-semibold">
-                  <span aria-hidden="true" className={cn("size-2 rounded-full", status.open ? "bg-accent" : "bg-line-strong")} />
-                  {status.text}
-                </p>
-                {b.address && <p className="mt-1 text-sm whitespace-pre-line">{b.address}</p>}
-                <p className="mt-2 text-sm">
-                  {[
-                    b.pickupEnabled && "Pickup",
-                    b.deliveryEnabled && (b.deliveryFeeMinor > 0 ? `Delivery ${formatMoney(b.deliveryFeeMinor, currency)}` : "Free delivery"),
-                    b.minOrderMinor > 0 && `Minimum order ${formatMoney(b.minOrderMinor, currency)}`,
-                  ].filter(Boolean).join(" · ")}
-                </p>
-              </div>
-            );
-          })}
+      {ordering && closedText && (
+        <div role="status" className="border-b border-line bg-subtle">
+          <p className="mx-auto flex max-w-6xl items-center gap-2 px-4 py-3 text-sm font-semibold sm:px-6">
+            <ClockIcon className="size-4 shrink-0" /> {closedText} You can still look at the menu.
+          </p>
+        </div>
+      )}
+
+      <main className="mx-auto w-full max-w-6xl flex-1 px-4 sm:px-6">
+        <section aria-label="Branches" className="mt-6 grid gap-4">
+          {storefront.branches.map((b, i) => (
+            <BranchCard key={b.id} branch={b} status={statuses[i]!} storefront={storefront} now={now} showName={storefront.branches.length > 1} />
+          ))}
         </section>
+        {ordering && <LastOrderLink className="mt-4 inline-block sm:hidden" />}
 
         {storefront.menu.length === 0 ? (
-          <p className="mt-12 text-center">The menu is coming soon.</p>
+          <p className="py-20 text-center text-lg font-semibold">The menu is coming soon.</p>
         ) : (
-          <>
-            <nav aria-label="Menu categories" className="sticky top-0 z-10 -mx-4 mt-8 flex gap-2 overflow-x-auto border-b border-line bg-canvas px-4 py-3 sm:-mx-6 sm:px-6">
-              {storefront.menu.map((c) => (
-                <a key={c.id} href={`#${c.slug}`} className="shrink-0 border border-line-strong px-3 py-1.5 text-sm font-medium whitespace-nowrap hover:bg-subtle" style={corner}>
-                  {c.name}
-                </a>
-              ))}
-            </nav>
-            {storefront.menu.map((c) => (
-              <section key={c.id} id={c.slug} aria-labelledby={`cat-${c.id}`} className="scroll-mt-20 pt-8">
-                <h2 id={`cat-${c.id}`} className="mb-4 text-xl font-bold">{c.name}</h2>
-                <div className="grid gap-3 md:grid-cols-2">
-                  {c.items.map((item) => (
-                    <ItemCard key={item.id} item={item} currency={currency} imageUrl={item.imageAssetId ? imageUrl(item.imageAssetId) : undefined} maxQuantity={ordering?.maxQuantity} />
-                  ))}
-                </div>
-              </section>
-            ))}
-          </>
+          <div className={cn("mt-8 grid items-start gap-8", ordering && "lg:grid-cols-[minmax(0,1fr)_20rem]")}>
+            <MenuBrowser
+              menu={storefront.menu}
+              currency={currency}
+              images={images}
+              ordering={ordering ? { maxQuantity: ordering.maxQuantity, closedText } : undefined}
+            />
+            {ordering && (
+              <aside className="sticky top-20 hidden lg:block">
+                <CartPanel currency={currency} maxQuantity={ordering.maxQuantity} />
+              </aside>
+            )}
+          </div>
         )}
       </main>
-      <Contact storefront={storefront} />
+
+      <Footer storefront={storefront} logoUrl={logoUrl} now={now} />
       {ordering && <CartBar currency={currency} />}
     </BrandFrame>
   );

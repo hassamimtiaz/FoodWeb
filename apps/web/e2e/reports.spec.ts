@@ -86,7 +86,7 @@ test("a checkout sent twice makes one order", async ({ browser }) => {
   await page.goto(`${SHOP}/`);
   await page.getByRole("button", { name: "Add Diner Burger" }).click();
   await page.getByRole("dialog", { name: "Diner Burger" }).getByRole("button", { name: /Add to cart/ }).click();
-  await page.getByRole("link", { name: /View cart/ }).click();
+  await page.getByRole("link", { name: /^Checkout ·/ }).click();
   await expect(page.getByRole("complementary", { name: "Order total" })).toContainText("TotalRs 500");
   await page.getByLabel("Name").fill(name);
   await page.getByLabel("Phone").fill("+92 300 2222222");
@@ -113,7 +113,7 @@ test("the right restaurant completes an order with cash, and no one else can see
   await customer.goto(`${SHOP}/`);
   await customer.getByRole("button", { name: "Add Diner Burger" }).click();
   await customer.getByRole("dialog", { name: "Diner Burger" }).getByRole("button", { name: /Add to cart/ }).click();
-  await customer.getByRole("link", { name: /View cart/ }).click();
+  await customer.getByRole("link", { name: /^Checkout ·/ }).click();
   await customer.getByLabel("Name").fill(name);
   await customer.getByLabel("Phone").fill("+92 300 2222222");
   await customer.getByRole("button", { name: "Place order" }).click();

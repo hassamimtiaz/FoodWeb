@@ -17,6 +17,8 @@ export type Radius = keyof typeof RADII;
 export const RADIUS_PX: Record<Radius, string> = { none: "0px", small: "6px", medium: "12px", large: "20px" };
 
 export const LIMITS = { brandName: 60, tagline: 100 } as const;
+/** A cover photo is a wide banner: at least this wide, and wider than tall. */
+export const MIN_COVER_WIDTH = 800;
 /** WCAG 2.2 AA for normal text. */
 export const MIN_TEXT_CONTRAST = 4.5;
 

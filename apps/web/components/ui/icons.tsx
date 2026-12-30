@@ -131,3 +131,28 @@ export const BellIcon = (p: IconProps) => (
 export const BellOffIcon = (p: IconProps) => (
   <Icon {...p}><path d="M8.7 3A6 6 0 0 1 18 8c0 2.7.4 4.6 1 6" /><path d="M17 17H3s3-2 3-9c0-.6.1-1.2.3-1.8" /><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0" /><path d="m2 2 20 20" /></Icon>
 );
+
+// Storefront icons.
+export const BagIcon = (p: IconProps) =>
+  <Icon {...p}><path d="M5 8h14l-1 12.5H6z" /><path d="M9 10V6.5a3 3 0 0 1 6 0V10" /></Icon>;
+
+export const ClockIcon = (p: IconProps) =>
+  <Icon {...p}><circle cx="12" cy="12" r="8.5" /><path d="M12 7.5V12l3 2" /></Icon>;
+
+export const MapPinIcon = (p: IconProps) =>
+  <Icon {...p}><path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11z" /><circle cx="12" cy="10" r="2.5" /></Icon>;
+
+export const PhoneIcon = (p: IconProps) =>
+  <Icon {...p}><path d="M5 4h3.5l1.5 4.5-2 1.5a11 11 0 0 0 6 6l1.5-2 4.5 1.5V19a1.5 1.5 0 0 1-1.6 1.5A15.5 15.5 0 0 1 3.5 5.6 1.5 1.5 0 0 1 5 4z" /></Icon>;
+
+export const ChatIcon = (p: IconProps) =>
+  <Icon {...p}><path d="M4 19.5 5.3 16A8 8 0 1 1 8.2 18.8z" /><path d="M9 11h.01M12 11h.01M15 11h.01" /></Icon>;
+
+export const SearchIcon = (p: IconProps) =>
+  <Icon {...p}><circle cx="11" cy="11" r="6.5" /><path d="m16 16 4.5 4.5" /></Icon>;
+
+export const MinusIcon = (p: IconProps) =>
+  <Icon {...p}><path d="M5 12h14" /></Icon>;
+
+export const ScooterIcon = (p: IconProps) =>
+  <Icon {...p}><circle cx="6" cy="17.5" r="2.5" /><circle cx="18" cy="17.5" r="2.5" /><path d="M8.5 17.5h7l1.5-6h-4M15 5.5h2.5l1.5 6" /><path d="M3.5 13.5h6l2 4" /></Icon>;

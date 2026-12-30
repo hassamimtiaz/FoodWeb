@@ -1,6 +1,6 @@
 -- GENERATED FILE, do not edit. Rebuild with: pnpm db:schema
 -- Complete schema for a NEW, EMPTY Supabase project. Existing databases: use pnpm db:push.
--- Includes migrations up to: 20270104000100_app_notifications.sql
+-- Includes migrations up to: 20270105000100_app_branding_cover.sql
 
 -- >>> 20261221000100_platform_schema.sql
 
@@ -1075,3 +1075,21 @@ grant update (state, attempts, provider_ref, last_error_redacted, sent_at, updat
 -- Claiming, finishing, retrying and giving up on events. Type, payload and keys stay fixed.
 grant update (state, attempts, available_at, lease_until, last_error_redacted)
   on app.outbox_events to app_runtime;
+
+-- >>> 20270105000100_app_branding_cover.sql
+
+-- Storefront redesign: a cover photo for the storefront's hero banner, kept as a draft and
+-- published with the rest of the branding, exactly like the logo (spec 7.4, ADR-021).
+--
+-- Adds two nullable columns to app.branding, each with a composite foreign key to
+-- app.media_assets, so a business can only point at its own images. Widens the existing
+-- column-limited update grant to the new columns. No existing rows change.
+
+alter table app.branding
+  add column draft_cover_asset_id uuid,
+  add column published_cover_asset_id uuid,
+  add foreign key (tenant_id, draft_cover_asset_id) references app.media_assets(tenant_id, id),
+  add foreign key (tenant_id, published_cover_asset_id) references app.media_assets(tenant_id, id),
+  add check (published_cover_asset_id is null or published_json is not null);
+
+grant update (draft_cover_asset_id, published_cover_asset_id) on app.branding to app_runtime;

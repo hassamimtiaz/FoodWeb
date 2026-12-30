@@ -171,19 +171,27 @@ describe("what customers see", () => {
 });
 
 describe("images customers may see", () => {
-  it("a visible item's photo and the published logo get a link; anything else doesn't", async () => {
+  it("a visible item's photo and the published logo and cover get a link; anything else doesn't", async () => {
     const photo = await fakeAsset(PIZZA, "menu");
     const hiddenPhoto = await fakeAsset(PIZZA, "menu");
     const logo = await fakeAsset(PIZZA, "branding");
     const draftLogo = await fakeAsset(PIZZA, "branding");
+    const cover = await fakeAsset(PIZZA, "branding");
+    const draftCover = await fakeAsset(PIZZA, "branding");
     await owner.query("update app.menu_items set image_asset_id = $1 where id = '00000000-0000-4000-9000-0000000000b1'", [photo]);
-    await owner.query("update app.branding set published_logo_asset_id = $1, draft_logo_asset_id = $2 where tenant_id = $3", [logo, draftLogo, PIZZA]);
+    await owner.query(
+      `update app.branding set published_logo_asset_id = $1, draft_logo_asset_id = $2,
+              published_cover_asset_id = $3, draft_cover_asset_id = $4 where tenant_id = $5`,
+      [logo, draftLogo, cover, draftCover, PIZZA],
+    );
 
     expect(await publicImageUrl(deps, pizza, photo)).toMatch(/^http.*X-Amz-Signature=/);
     expect(await publicImageUrl(deps, pizza, logo)).toMatch(/X-Amz-Signature=/);
+    expect(await publicImageUrl(deps, pizza, cover)).toMatch(/X-Amz-Signature=/);
     expect((await getStorefront(router, pizza)).logoAssetId).toBe(logo);
+    expect((await getStorefront(router, pizza)).coverAssetId).toBe(cover);
     expect((await getStorefront(router, pizza)).menu[0]!.items[0]!.imageAssetId).toBe(photo);
-    for (const id of [hiddenPhoto, draftLogo, randomUUID(), "not-a-uuid"]) expect(await publicImageUrl(deps, pizza, id)).toBeNull();
+    for (const id of [hiddenPhoto, draftLogo, draftCover, randomUUID(), "not-a-uuid"]) expect(await publicImageUrl(deps, pizza, id)).toBeNull();
     // Test Pizza's photo through another business's storefront: nothing.
     expect(await publicImageUrl(deps, grill, photo)).toBeNull();
   });

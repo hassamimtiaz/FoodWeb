@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { MAX_QUANTITY_PER_LINE } from "@repo/core";
+import { ArrowLeftIcon } from "@/components/ui";
 import { BrandFrame, BrandHeader } from "../../../_storefront/storefront-view";
 import { loadSite } from "../load";
 import { CheckoutForm } from "./checkout-form";
@@ -24,9 +25,9 @@ export default async function CheckoutPage({ params }: PageProps<"/site/[host]/c
   return (
     <BrandFrame theme={storefront.theme} className="flex min-h-dvh flex-1 flex-col">
       <BrandHeader theme={storefront.theme} logoUrl={logoUrl} />
-      <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-8 sm:px-6">
-        <Link href="/" className="text-sm font-semibold underline underline-offset-2">← Back to the menu</Link>
-        <h1 className="mt-4 mb-6 text-3xl font-bold tracking-tight">Checkout</h1>
+      <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-8 sm:px-6 sm:py-10">
+        <Link href="/" className="inline-flex items-center gap-1.5 text-sm font-semibold underline-offset-4 hover:underline"><ArrowLeftIcon className="size-4" /> Back to the menu</Link>
+        <h1 className="mt-4 mb-6 text-3xl font-extrabold tracking-tight sm:text-4xl">Checkout</h1>
         {site.status === "active" ? (
           <CheckoutForm
             currency={storefront.currency}

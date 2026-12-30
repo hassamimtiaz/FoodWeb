@@ -3,10 +3,11 @@
 import { useState, useTransition, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import {
-  FONTS, LIMITS, MIN_TEXT_CONTRAST, RADII, TEMPLATES, contrastRatio, isHexColor, type Theme,
+  FONTS, LIMITS, MIN_COVER_WIDTH, MIN_TEXT_CONTRAST, RADII, TEMPLATES, contrastRatio, isHexColor, type Theme,
 } from "@repo/core/branding-theme";
 import { Alert, Badge, Button, Card, CardHeader, ColorField, Field, SelectField, SpinnerIcon } from "@/components/ui";
 import { ImageUploadField, type UploadedImage } from "../../../../_components/image-upload-field";
+import type { CropOptions } from "../../../../_components/image-cropper";
 import {
   finishLogoUploadAction, publishBrandingAction, saveBrandingAction, startLogoUploadAction, type BrandingFormState,
 } from "../actions";
@@ -20,15 +21,26 @@ const toValues = (t: Theme): Values => ({
   secondaryColor: t.secondaryColor, backgroundColor: t.backgroundColor, font: t.font, radius: t.radius,
 });
 
-const sameDraft = (a: Values, aLogo: string | null, b: Values, bLogo: string | null) =>
-  aLogo === bLogo && (Object.keys(a) as (keyof Values)[]).every((k) => a[k] === b[k]);
+type Images = { logoId: string | null; coverId: string | null };
+const sameDraft = (a: Values, aImages: Images, b: Values, bImages: Images) =>
+  aImages.logoId === bImages.logoId && aImages.coverId === bImages.coverId
+  && (Object.keys(a) as (keyof Values)[]).every((k) => a[k] === b[k]);
+
+const LOGO_CROP: CropOptions = {
+  shapes: [{ label: "Any shape", ratio: null }, { label: "Square", ratio: 1 }, { label: "Wide", ratio: 3 }],
+  minWidth: 64, minHeight: 64, maxOutput: 800, format: "png",
+};
+const COVER_CROP: CropOptions = {
+  shapes: [{ label: "Banner", ratio: 2 }], minWidth: MIN_COVER_WIDTH, minHeight: MIN_COVER_WIDTH / 2, maxOutput: 1600, format: "jpeg",
+};
 
 /** Edit the branding draft with a live preview, then publish it. */
-export function BrandingForm({ tenantId, draft, revision: initialRevision, logo, published, hasUnpublishedChanges }: {
+export function BrandingForm({ tenantId, draft, revision: initialRevision, logo, cover, published, hasUnpublishedChanges }: {
   tenantId: string;
   draft: Theme;
   revision: number;
   logo: UploadedImage;
+  cover: UploadedImage;
   /** When the current published version went live, or null if never. */
   published: { at: string } | null;
   hasUnpublishedChanges: boolean;
@@ -42,10 +54,15 @@ export function BrandingForm({ tenantId, draft, revision: initialRevision, logo,
 
   const initial = toValues(draft);
   const [values, setValues] = useState<Values>(initial);
-  const [saved, setSaved] = useState<{ values: Values; logoId: string | null }>({ values: initial, logoId: logo?.assetId ?? null });
+  const [saved, setSaved] = useState<{ values: Values; images: Images }>({
+    values: initial, images: { logoId: logo?.assetId ?? null, coverId: cover?.assetId ?? null },
+  });
   const [revision, setRevision] = useState(initialRevision);
   const [image, setImage] = useState<UploadedImage>(logo);
-  const [uploading, setUploading] = useState(false);
+  const [coverImage, setCoverImage] = useState<UploadedImage>(cover);
+  const [logoBusy, setLogoBusy] = useState(false);
+  const [coverBusy, setCoverBusy] = useState(false);
+  const uploading = logoBusy || coverBusy;
 
   const set = <K extends keyof Values>(key: K, value: Values[K]) => {
     setValues((v) => ({ ...v, [key]: value }));
@@ -59,15 +76,15 @@ export function BrandingForm({ tenantId, draft, revision: initialRevision, logo,
       void _gone;
       return { ...s, fields: rest };
     });
-  const logoId = image?.assetId ?? null;
-  const dirty = !sameDraft(values, logoId, saved.values, saved.logoId);
+  const images: Images = { logoId: image?.assetId ?? null, coverId: coverImage?.assetId ?? null };
+  const dirty = !sameDraft(values, images, saved.values, saved.images);
 
   // Submitted by hand, not through <form action>: React resets a form after its action, which
   // changes what a controlled <select> shows (see components/ui/README.md, "Forms").
   const submit = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const data = new FormData(e.currentTarget);
-    const snapshot = { values, logoId };
+    const snapshot = { values, images };
     setJustPublished(false);
     startSave(async () => {
       const result = await saveBrandingAction(tenantId, {}, data);
@@ -106,7 +123,7 @@ export function BrandingForm({ tenantId, draft, revision: initialRevision, logo,
         {Object.keys(fields).length > 0 && <Alert tone="danger" role="alert">Check the highlighted fields.</Alert>}
 
         <Card>
-          <CardHeader title="Name and logo" description="How customers see your business." />
+          <CardHeader title="Name, logo and cover" description="How customers see your business." />
           <div className="space-y-5 p-5">
             <Field
               label="Business name"
@@ -135,12 +152,33 @@ export function BrandingForm({ tenantId, draft, revision: initialRevision, logo,
                 noun="logo"
                 alt="Logo"
                 fit="contain"
-                hint="JPEG, PNG or WebP, up to 5 MB, at least 64 × 64 pixels. A PNG with a see-through background looks best."
+                hint="JPEG, PNG or WebP, at least 64 × 64 pixels. You can crop it before it uploads. A PNG with a see-through background looks best."
+                crop={LOGO_CROP}
                 error={fields.logo}
-                onBusyChange={setUploading}
+                onBusyChange={setLogoBusy}
                 onChange={(next) => {
                   setImage(next);
                   clearError("logo");
+                }}
+              />
+            </div>
+            <div>
+              <p className="mb-1.5 text-sm font-medium text-ink">Cover photo</p>
+              <ImageUploadField
+                name="coverAssetId"
+                initial={cover}
+                start={(file) => startLogoUploadAction(tenantId, file)}
+                finish={(assetId) => finishLogoUploadAction(tenantId, assetId)}
+                noun="cover photo"
+                alt="Cover photo"
+                preview="wide"
+                hint={`Optional. The big banner at the top of your storefront: your food, your shop or your team. At least ${MIN_COVER_WIDTH} pixels wide; you'll crop it to a banner. Without one, the banner uses your colours.`}
+                crop={COVER_CROP}
+                error={fields.cover}
+                onBusyChange={setCoverBusy}
+                onChange={(next) => {
+                  setCoverImage(next);
+                  clearError("cover");
                 }}
               />
             </div>
@@ -210,7 +248,7 @@ export function BrandingForm({ tenantId, draft, revision: initialRevision, logo,
       </form>
 
       <aside className="space-y-4 lg:sticky lg:top-6" aria-label="Preview and publishing">
-        <BrandPreview theme={preview} logoUrl={image?.url ?? null} />
+        <BrandPreview theme={preview} logoUrl={image?.url ?? null} coverUrl={coverImage?.url ?? null} />
         <Card>
           <div className="space-y-3 p-4">
             <div className="flex items-center justify-between gap-2">

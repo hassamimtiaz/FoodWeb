@@ -74,6 +74,13 @@ async function fakeAsset(tenantId: string, purpose: "menu" | "branding", status:
   return id;
 }
 
+/** A ready branding image of a given size, with no file behind it. */
+async function fakeImage(tenantId: string, width: number, height: number): Promise<string> {
+  const id = await fakeAsset(tenantId, "branding");
+  await owner.query("update app.media_assets set width = $2, height = $3 where id = $1", [id, width, height]);
+  return id;
+}
+
 const fields = (p: Promise<unknown>) => p.then(() => ({}), (e) => e.fields ?? { message: e.message });
 
 describe("branding draft and publish", () => {
@@ -161,6 +168,47 @@ describe("branding draft and publish", () => {
 
     await publishBranding(router, cafe, saved.draftRevision);
     expect((await getBranding(router, cafe)).published?.logoAssetId).toBe(own);
+  });
+
+  it("accepts only a wide, checked cover photo of this business, published with the rest", async () => {
+    const cover = await fakeImage(CAFE, 1200, 600);
+    const start = await getBranding(router, cafe);
+    const saved = await saveBrandingDraft(router, cafe, theme({ coverAssetId: cover }), start.draftRevision);
+    const draft = await getBranding(router, cafe);
+    expect(draft.draftCoverAssetId).toBe(cover);
+    expect(draft.hasUnpublishedChanges).toBe(true);
+
+    // Too narrow, taller than wide, exactly square: refused with the size rule.
+    const tooSmall = { cover: "Use a wide photo, at least 800 pixels across." };
+    for (const [w, h] of [[640, 320], [900, 1200], [1000, 1000]] as const) {
+      expect(await fields(saveBrandingDraft(router, cafe, theme({ coverAssetId: await fakeImage(CAFE, w, h) }), saved.draftRevision))).toEqual(tooSmall);
+    }
+    // Not a usable branding image of this business.
+    const again = { cover: "Upload the cover photo again." };
+    for (const id of [await fakeAsset(CAFE, "menu"), await fakeAsset(CAFE, "branding", "pending"), await fakeImage(GRILL, 1200, 600), "not-a-uuid"]) {
+      expect(await fields(saveBrandingDraft(router, cafe, theme({ coverAssetId: id }), saved.draftRevision))).toEqual(again);
+    }
+
+    await publishBranding(router, cafe, saved.draftRevision);
+    const published = await getBranding(router, cafe);
+    expect(published.published?.coverAssetId).toBe(cover);
+    expect(published.hasUnpublishedChanges).toBe(false);
+
+    // Removing the cover is a change until published; the published cover stays meanwhile.
+    const removed = await saveBrandingDraft(router, cafe, theme({ coverAssetId: null }), saved.draftRevision);
+    const after = await getBranding(router, cafe);
+    expect(after).toMatchObject({ draftCoverAssetId: null, hasUnpublishedChanges: true, published: { coverAssetId: cover } });
+    await publishBranding(router, cafe, removed.draftRevision);
+    expect((await getBranding(router, cafe)).published?.coverAssetId).toBeNull();
+  });
+
+  it("the database refuses another business's cover photo even without the service's check", async () => {
+    const grillCover = await fakeImage(GRILL, 1200, 600);
+    for (const column of ["draft_cover_asset_id", "published_cover_asset_id"]) {
+      await expect(tenantTransaction(app, { tenantId: CAFE }, (db) =>
+        db.query(`update app.branding set ${column} = $1 where tenant_id = $2`, [grillCover, CAFE]),
+      )).rejects.toThrow(/foreign key/);
+    }
   });
 
   it("the database refuses another business's logo even without the service's check", async () => {

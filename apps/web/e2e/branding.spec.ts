@@ -7,6 +7,7 @@ import { ADMIN } from "./hosts";
 const CAFE = "00000000-0000-4000-a000-00000000000c";
 const GRILL = "00000000-0000-4000-a000-00000000000a";
 const logoFile = path.join(__dirname, "fixtures", "photo.jpg");
+const coverFile = path.join(__dirname, "fixtures", "cover.jpg");
 
 async function signIn(page: Page, email: string, next: string) {
   await page.goto(`${ADMIN}/login?next=${encodeURIComponent(next)}`);
@@ -56,9 +57,29 @@ test("an owner edits the branding draft, fixes unreadable text, adds a logo and 
   await expect(aside.getByText("Up to date")).toBeVisible();
   await expect(page.getByRole("button", { name: "Publish branding" })).toBeDisabled();
 
-  // A logo: uploaded, checked and shown, then saved and published.
+  // A logo, cropped to a square: uploaded, checked and shown, then saved and published.
   await page.getByLabel("Upload logo").setInputFiles(logoFile);
+  const logoCrop = page.getByRole("dialog", { name: "Crop logo" });
+  await expect(logoCrop.getByText("480 × 360 pixels selected")).toBeVisible(); // "Any shape" starts with all of it
+  await logoCrop.getByRole("button", { name: "Square" }).click();
+  await expect(logoCrop.getByText("360 × 360 pixels selected")).toBeVisible();
+  // The frame moves with the keyboard and stays inside the image.
+  await logoCrop.getByRole("group", { name: /^Crop frame/ }).press("ArrowDown");
+  await logoCrop.getByRole("button", { name: "Crop and upload" }).click();
   await expect(page.getByRole("img", { name: "Logo" })).toBeVisible();
+  await expect.poll(() => page.getByRole("img", { name: "Logo" }).evaluate((img: HTMLImageElement) => img.naturalWidth === img.naturalHeight && img.naturalWidth > 0)).toBe(true);
+
+  // A cover photo: a photo that's too small is refused in the cropper, a wide one is cropped
+  // to a banner.
+  await page.getByLabel("Upload cover photo").setInputFiles(logoFile);
+  const coverCrop = page.getByRole("dialog", { name: "Crop cover photo" });
+  await expect(coverCrop.getByText(/This image is too small/)).toBeVisible();
+  await expect(coverCrop.getByRole("button", { name: "Crop and upload" })).toBeDisabled();
+  await coverCrop.getByRole("button", { name: "Cancel" }).click();
+  await page.getByLabel("Upload cover photo").setInputFiles(coverFile);
+  await expect(coverCrop.getByText("1200 × 600 pixels selected")).toBeVisible();
+  await coverCrop.getByRole("button", { name: "Crop and upload" }).click();
+  await expect(page.getByRole("img", { name: "Cover photo" })).toBeVisible();
   await expect(aside.getByText("Unpublished changes")).toBeVisible();
   await page.getByRole("button", { name: "Save draft" }).click();
   await expect(page.getByText("Draft saved.")).toBeVisible();
@@ -72,6 +93,11 @@ test("an owner edits the branding draft, fixes unreadable text, adds a logo and 
   await expect(page.getByLabel("Font")).toHaveValue("poppins");
   await expect(aside.getByText(/Last published/)).toBeVisible();
   await expect.poll(() => page.getByRole("img", { name: "Logo" }).evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
+  await expect.poll(() => page.getByRole("img", { name: "Cover photo" }).evaluate((img: HTMLImageElement) => img.naturalWidth)).toBe(1200);
+
+  // The staff preview shows the cover in the banner.
+  await page.getByRole("link", { name: "Preview storefront" }).click();
+  await expect.poll(() => page.getByRole("region", { name: "About Cafe Brand Test" }).locator("img").first().evaluate((img: HTMLImageElement) => img.naturalWidth)).toBe(1200);
 });
 
 test("an owner saves contact details; invalid ones are explained", async ({ page }) => {

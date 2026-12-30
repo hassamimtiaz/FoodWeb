@@ -71,7 +71,10 @@ Slice 6: the sales report on the admin's Reports page (`reports/sales.ts`, `repo
 placed on local days in the business's time zone, by status, day, branch and popular item; completed
 sales, cash collected, refunds and completed-but-unpaid kept apart; branch managers see their branches;
 up to 92 days, no export yet) and the remaining M4 browser checks (duplicate checkout, the full exit
-flow). Next: M5 (pilot release); its deployment steps wait until the project owner asks. Platform MFA is deferred
+flow). After M4: storefront redesign (hero with an optional cover photo kept as a draft and
+published with the branding, `app.branding.*_cover_asset_id`; menu search and category tabs; item
+sheet; cart panel; closed restaurants can be browsed but not added to; tab icon and link previews
+from the logo and cover) and cropping before upload for item photos, logos and cover photos. Next: M5 (pilot release); its deployment steps wait until the project owner asks. Platform MFA is deferred
 by the project owner; it must be built before any production deployment (spec requires
 MFA for platform owners).
 Build one milestone at a time; isolation tests come

@@ -52,6 +52,7 @@ export async function saveBrandingAction(tenantId: string, _prev: BrandingFormSt
       font: text(form, "font", 40),
       radius: text(form, "radius", 40),
       logoAssetId: text(form, "logoAssetId", 36) || null,
+      coverAssetId: text(form, "coverAssetId", 36) || null,
     }, Number(text(form, "revision", 12)));
     return { savedRevision: draftRevision, savedAt: Date.now() };
   });

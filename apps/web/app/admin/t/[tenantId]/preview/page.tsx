@@ -20,6 +20,7 @@ export default async function StorefrontPreviewPage({ params }: PageProps<"/admi
   const storefront = await previewStorefront(pools().router, ctx).catch(handleAppError);
   const ids = [
     storefront.logoAssetId,
+    storefront.coverAssetId,
     ...storefront.menu.flatMap((c) => c.items.map((i) => i.imageAssetId)),
   ].filter((id): id is string => id !== null);
   const urls = await viewUrls(mediaDeps(), ctx, ids).catch(handleAppError);
@@ -36,7 +37,7 @@ export default async function StorefrontPreviewPage({ params }: PageProps<"/admi
           </Alert>
         </div>
       </div>
-      <StorefrontView storefront={storefront} imageUrl={(id) => urls.get(id)} />
+      <StorefrontView storefront={storefront} imageUrl={(id) => urls.get(id)} homeHref={null} />
     </div>
   );
 }

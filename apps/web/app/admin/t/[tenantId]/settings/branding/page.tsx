@@ -18,7 +18,10 @@ export default async function BrandingPage({ params }: PageProps<"/admin/t/[tena
     getBusinessSettings(pools().router, ctx),
   ]).catch(handleAppError);
   const logoId = branding.draftLogoAssetId;
-  const logoUrl = logoId ? (await viewUrls(mediaDeps(), ctx, [logoId])).get(logoId) : undefined;
+  const coverId = branding.draftCoverAssetId;
+  const urls = await viewUrls(mediaDeps(), ctx, [logoId, coverId].filter((id): id is string => id !== null));
+  const logoUrl = logoId ? urls.get(logoId) : undefined;
+  const coverUrl = coverId ? urls.get(coverId) : undefined;
   const publishedAt = branding.published
     ? new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeStyle: "short", timeZone: settings.timezone }).format(branding.published.publishedAt)
     : null;
@@ -27,7 +30,7 @@ export default async function BrandingPage({ params }: PageProps<"/admin/t/[tena
     <SettingsFrame
       ctx={ctx}
       active="branding"
-      description="Your name, logo and colours. Save a draft, check the preview, then publish."
+      description="Your name, logo, cover photo and colours. Save a draft, check the preview, then publish."
       actions={<Link href={`/t/${tenantId}/preview`} className={buttonStyles({ variant: "secondary" })}>Preview storefront</Link>}
     >
       <BrandingForm
@@ -35,6 +38,7 @@ export default async function BrandingPage({ params }: PageProps<"/admin/t/[tena
         draft={branding.draft}
         revision={branding.draftRevision}
         logo={logoId && logoUrl ? { assetId: logoId, url: logoUrl } : null}
+        cover={coverId && coverUrl ? { assetId: coverId, url: coverUrl } : null}
         published={publishedAt ? { at: publishedAt } : null}
         hasUnpublishedChanges={branding.hasUnpublishedChanges}
       />

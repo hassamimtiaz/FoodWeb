@@ -232,14 +232,20 @@ test("an owner uploads, sees, replaces and removes an item photo; disguised file
   await page.getByLabel("Name", { exact: true }).fill(item);
   await basePrice(page).fill("700");
 
-  // A script named .jpg is refused by its contents, on the server.
+  // A script named .jpg can't even be opened for cropping (the server also checks the bytes;
+  // see the media database tests).
   await page.getByLabel("Upload photo").setInputFiles({ name: "evil.jpg", mimeType: "image/jpeg", buffer: Buffer.from("<script>alert(1)</script>") });
-  await expect(page.getByText("Use a JPEG, PNG or WebP photo.")).toBeVisible();
+  const crop = page.getByRole("dialog", { name: "Crop photo" });
+  await expect(crop.getByText("This file couldn't be opened as an image.")).toBeVisible();
+  await crop.getByRole("button", { name: "Cancel" }).click();
   await expect(page.getByRole("img", { name: "Item photo" })).toHaveCount(0);
 
-  // A real photo uploads, previews and is saved with the item.
+  // A real photo is cropped to a square, uploads, previews and is saved with the item.
   await page.getByLabel("Upload photo").setInputFiles(photoFile);
+  await expect(crop.getByText("360 × 360 pixels selected")).toBeVisible();
+  await crop.getByRole("button", { name: "Crop and upload" }).click();
   await expect(page.getByRole("img", { name: "Item photo" })).toBeVisible();
+  await expect.poll(() => page.getByRole("img", { name: "Item photo" }).evaluate((img: HTMLImageElement) => img.naturalWidth === img.naturalHeight && img.naturalWidth > 0)).toBe(true);
   await expect(page.getByText("Replace photo")).toBeVisible();
   await page.getByRole("button", { name: "Add item" }).click();
   await expect(page).toHaveURL(`${ADMIN}/t/${CAFE}/menu`);
@@ -252,6 +258,7 @@ test("an owner uploads, sees, replaces and removes an item photo; disguised file
   await row.getByRole("link", { name: item }).click();
   await expect(page.getByRole("img", { name: "Item photo" })).toBeVisible();
   await page.getByLabel("Replace photo").setInputFiles(photoFile);
+  await page.getByRole("dialog", { name: "Crop photo" }).getByRole("button", { name: "Crop and upload" }).click();
   await expect(page.getByText("Uploading…")).toHaveCount(0);
   await page.getByRole("button", { name: "Remove photo" }).click();
   await expect(page.getByText("No photo")).toBeVisible();

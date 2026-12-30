@@ -3,7 +3,8 @@
 import { useEffect, useState, useSyncExternalStore, type CSSProperties } from "react";
 import Link from "next/link";
 import { formatMoney } from "@repo/core/money";
-import { brandButton } from "../../../_storefront/add-to-cart";
+import { CheckIcon, PhoneIcon, cn } from "@/components/ui";
+import { brandButton } from "../../../_storefront/brand-button";
 import { useLastOrder } from "../../../_storefront/cart";
 import { trackOrderAction, type TrackedOrderView } from "../actions";
 
@@ -21,6 +22,40 @@ const STATUS: Record<TrackedOrderView["status"], string> = {
   cancelled: "Cancelled",
 };
 const DONE = new Set(["completed", "rejected", "cancelled"]);
+const card = "rounded-[calc(var(--brand-radius)+4px)] border border-line bg-surface p-5 shadow-sm sm:p-6";
+
+const STEPS: Record<"pickup" | "delivery", TrackedOrderView["status"][]> = {
+  pickup: ["placed", "accepted", "preparing", "ready", "completed"],
+  delivery: ["placed", "accepted", "preparing", "ready", "out_for_delivery", "completed"],
+};
+const STEP_LABEL: Partial<Record<TrackedOrderView["status"], string>> = {
+  placed: "Placed", accepted: "Accepted", preparing: "Preparing", ready: "Ready", out_for_delivery: "On the way", completed: "Done",
+};
+
+/** A picture of how far the order has got; the timeline below says the same in words. */
+function Progress({ order }: { order: TrackedOrderView }) {
+  const steps = STEPS[order.fulfillment === "pickup" ? "pickup" : "delivery"];
+  const at = steps.indexOf(order.status);
+  if (at < 0) return null;
+  return (
+    <ol aria-hidden="true" className="mt-6 flex items-start">
+      {steps.map((s, i) => (
+        <li key={s} className="relative flex flex-1 flex-col items-center text-center">
+          {i > 0 && <span className={cn("absolute top-4 right-1/2 h-1 w-full -translate-y-1/2", i <= at ? "bg-accent" : "bg-line")} />}
+          <span className={cn(
+            "relative z-10 grid size-8 place-items-center rounded-full border-2 text-xs font-bold",
+            i < at && "border-accent bg-accent text-accent-fg",
+            i === at && "border-accent bg-surface text-ink ring-4 ring-accent/25",
+            i > at && "border-line bg-surface text-ink/50",
+          )}>
+            {i < at || (i === at && order.status === "completed") ? <CheckIcon className="size-4" /> : i + 1}
+          </span>
+          <span className={cn("mt-2 hidden text-xs font-semibold sm:block", i > at && "opacity-50")}>{STEP_LABEL[s]}</span>
+        </li>
+      ))}
+    </ol>
+  );
+}
 
 // The code sits after "#", which browsers never send to the server or to other sites.
 const subscribeHash = (on: () => void) => {
@@ -29,7 +64,7 @@ const subscribeHash = (on: () => void) => {
 };
 
 /** The customer's order: status timeline, items and total, refreshed every 20 seconds. */
-export function TrackOrder({ timeZone }: { timeZone: string }) {
+export function TrackOrder({ timeZone, phone }: { timeZone: string; phone: string | null }) {
   const hash = useSyncExternalStore(subscribeHash, () => window.location.hash.slice(1), () => "");
   const last = useLastOrder();
   const token = hash || last?.token || "";
@@ -63,7 +98,7 @@ export function TrackOrder({ timeZone }: { timeZone: string }) {
 
   if (!token) {
     return (
-      <div className="py-12 text-center">
+      <div className={cn(card, "mx-auto max-w-md py-12 text-center")}>
         <p className="font-semibold">There&apos;s no order to show on this device.</p>
         <Link href="/" className={brandButton("primary", "mt-4")} style={corner}>Back to the menu</Link>
       </div>
@@ -72,7 +107,7 @@ export function TrackOrder({ timeZone }: { timeZone: string }) {
   if (!shown) return <p role="status" className="py-12 text-center">Loading your order…</p>;
   if (!shown.order) {
     return (
-      <div className="py-12 text-center">
+      <div className={cn(card, "mx-auto max-w-md py-12 text-center")}>
         <p className="font-semibold" role="alert">{shown.error}</p>
         <Link href="/" className={brandButton("primary", "mt-4")} style={corner}>Back to the menu</Link>
       </div>
@@ -82,10 +117,11 @@ export function TrackOrder({ timeZone }: { timeZone: string }) {
   const o = shown.order;
   return (
     <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
-      <section aria-labelledby="status-heading" className="border border-line bg-surface p-5" style={corner}>
-        <p className="text-sm font-semibold">Order #{o.orderNumber} · {o.fulfillment === "pickup" ? "Pickup" : "Delivery"} · {o.branchName}</p>
-        <h1 id="status-heading" className="mt-1 text-3xl font-bold tracking-tight" aria-live="polite">{STATUS[o.status]}</h1>
+      <section aria-labelledby="status-heading" className={card}>
+        <p className="text-sm font-semibold opacity-80">Order #{o.orderNumber} · {o.fulfillment === "pickup" ? "Pickup" : "Delivery"} · {o.branchName}</p>
+        <h1 id="status-heading" className="mt-1 text-3xl font-extrabold tracking-tight sm:text-4xl" aria-live="polite">{STATUS[o.status]}</h1>
         {o.status === "placed" && <p className="mt-2">The restaurant has your order and will confirm it soon.</p>}
+        <Progress order={o} />
         {shown.error && <p className="mt-2 text-sm" role="status">{shown.error}</p>}
         <ol aria-label="Order progress" className="mt-6 space-y-3 border-l-2 border-accent pl-4">
           {o.timeline.map((t, i) => (
@@ -95,9 +131,14 @@ export function TrackOrder({ timeZone }: { timeZone: string }) {
           ))}
         </ol>
         {!DONE.has(o.status) && <p className="mt-6 text-xs opacity-80">This page updates by itself.</p>}
+        {phone && (
+          <a href={`tel:${phone.replace(/[^\d+]/g, "")}`} className={brandButton("secondary", "mt-5")}>
+            <PhoneIcon /> Call the restaurant
+          </a>
+        )}
       </section>
 
-      <aside aria-label="Order details" className="space-y-3 border border-line bg-surface p-5 lg:self-start" style={corner}>
+      <aside aria-label="Order details" className={cn(card, "space-y-3 lg:self-start")}>
         <h2 className="text-lg font-bold">Your order</h2>
         <ul className="space-y-2 text-sm">
           {o.items.map((i, n) => (

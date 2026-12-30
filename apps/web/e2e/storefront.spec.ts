@@ -20,7 +20,7 @@ test("a customer sees the published storefront with the menu", async ({ page }) 
   // Active storefronts can be indexed.
   await expect(page.locator('meta[name="robots"]')).toHaveCount(0);
   await expect(page.getByRole("heading", { level: 1, name: "Test Pizza" })).toBeVisible();
-  await expect(page.getByText("Fake slices", { exact: true })).toBeVisible();
+  await expect(page.getByRole("region", { name: "About Test Pizza" }).getByText("Fake slices", { exact: true })).toBeVisible();
 
   await expect(page.getByRole("region", { name: "Branches" })).toContainText(/Open now|Closed/);
   await page.getByRole("navigation", { name: "Menu categories" }).getByRole("link", { name: "Pizza" }).click();
@@ -28,8 +28,24 @@ test("a customer sees the published storefront with the menu", async ({ page }) 
 
   const item = page.getByRole("article", { name: "Margherita" });
   await expect(item).toContainText(/From \D*12/);
-  await expect(item).toContainText(/Small \D*12 · Large \D*17/);
-  await expect(item).toContainText(/Toppings \(.+\): Olives \+\D*1, Mushrooms \+\D*1\.5/);
+  await expect(item).toContainText("2 sizes · Add-ons available");
+  // Sizes and add-ons are in the item's sheet.
+  await page.getByRole("button", { name: "Add Margherita" }).click();
+  const sheet = page.getByRole("dialog", { name: "Margherita" });
+  await expect(sheet.getByRole("radio", { name: "Small" })).toBeChecked();
+  await expect(sheet.getByRole("radio", { name: "Large" })).toBeVisible();
+  await expect(sheet.getByRole("checkbox", { name: "Olives" })).toBeVisible();
+  await expect(sheet).toContainText(/Mushrooms\s*\+\D*1\.5/);
+  await sheet.getByRole("button", { name: "Close" }).click();
+  await expect(sheet).toHaveCount(0);
+
+  // Search narrows the menu.
+  await page.getByRole("searchbox", { name: "Search the menu" }).fill("marg");
+  await expect(page.getByRole("article")).toHaveCount(1);
+  await page.getByRole("searchbox", { name: "Search the menu" }).fill("nothing like this");
+  await expect(page.getByText("No dishes match")).toBeVisible();
+  await page.getByRole("button", { name: "Show the whole menu" }).click();
+  await expect(page.getByRole("article", { name: "Margherita" })).toBeVisible();
 });
 
 test("draft categories stay hidden and missing branding falls back to defaults", async ({ page }) => {

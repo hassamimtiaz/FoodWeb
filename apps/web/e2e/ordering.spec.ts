@@ -27,7 +27,7 @@ test("a customer orders with a size and options for delivery and follows the ord
   await burger.getByRole("button", { name: "Add to cart · Rs 550" }).click();
   await expect(page.getByRole("status").filter({ hasText: "Cart: 3 items" })).toBeAttached();
 
-  await page.getByRole("link", { name: /View cart · 3 items · Rs 1,190/ }).click();
+  await page.getByRole("link", { name: "Checkout · 3 items · Rs 1,190" }).click();
   await expect(page).toHaveURL(`${DINER}/checkout`);
   const total = page.getByRole("complementary", { name: "Order total" });
   await expect(total).toContainText("Rs 1,190");
@@ -59,7 +59,8 @@ test("a customer orders with a size and options for delivery and follows the ord
 
   // The cart is empty again, and the storefront links back to the order.
   await page.goto(`${DINER}/`);
-  await expect(page.getByRole("link", { name: /View cart/ })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: /^Checkout ·/ })).toHaveCount(0);
+  await expect(page.getByRole("region", { name: "Your cart" })).toContainText("Your cart is empty");
   await page.getByRole("link", { name: /^Your order #\d+$/ }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Order placed" })).toBeVisible();
 });
@@ -68,7 +69,7 @@ test("a price that changed after the quote is shown and must be confirmed again"
   await page.goto(`${DINER}/`);
   await page.getByRole("button", { name: "Add Diner Shake" }).click();
   await page.getByRole("dialog", { name: "Diner Shake" }).getByRole("button", { name: "Add to cart · Rs 300" }).click();
-  await page.getByRole("link", { name: /View cart/ }).click();
+  await page.getByRole("link", { name: /^Checkout ·/ }).click();
   const total = page.getByRole("complementary", { name: "Order total" });
   await expect(total).toContainText("TotalRs 300");
   await page.getByLabel("Name").fill("Fake Customer");
@@ -87,14 +88,29 @@ test("a price that changed after the quote is shown and must be confirmed again"
   }
 });
 
-test("a closed branch can be browsed and added to, but not ordered from", async ({ page }) => {
+test("a closed restaurant can be browsed but not added to", async ({ page }) => {
   await page.goto(`${storefront("testgrill")}/`);
+  await expect(page.getByRole("status").filter({ hasText: "We're closed right now." })).toBeVisible();
+  // Items still open to show what's in them, without an Add to cart button.
   await page.getByRole("button", { name: "Add Grill Burger" }).click();
-  await page.getByRole("dialog", { name: "Grill Burger" }).getByRole("button", { name: /Add to cart/ }).click();
-  await page.getByRole("link", { name: /View cart/ }).click();
+  const sheet = page.getByRole("dialog", { name: "Grill Burger" });
+  await expect(sheet).toContainText("We're closed right now.");
+  await expect(sheet.getByRole("button", { name: /Add to cart/ })).toHaveCount(0);
+  await sheet.getByRole("button", { name: "Close" }).click();
+  await expect(page.getByRole("region", { name: "Your cart" })).toContainText("Your cart is empty");
+});
+
+test("checkout still refuses a closed branch when the cart was filled earlier", async ({ page }) => {
+  await page.goto(`${storefront("testgrill")}/`);
+  // A cart left over from when the restaurant was open (the cart lives in the browser).
+  const burger = localSql("select id from app.menu_items where name = 'Grill Burger'");
+  await page.evaluate((itemId) => localStorage.setItem("cart:v1", JSON.stringify({ lines: [{
+    key: itemId, itemId, variantId: null, optionIds: [], quantity: 1, name: "Grill Burger", detail: "", unitPriceMinor: 0,
+  }] })), burger);
+  await page.goto(`${storefront("testgrill")}/checkout`);
   const total = page.getByRole("complementary", { name: "Order total" });
   await expect(total).toContainText("This branch is closed right now.");
-  await expect(page.getByRole("button", { name: "Place order" })).toBeDisabled();
+  await expect(page.getByRole("button", { name: /Place order/ })).toBeDisabled();
 });
 
 test("tracking pages aren't cached or referred, and a wrong code finds nothing", async ({ page, request }) => {

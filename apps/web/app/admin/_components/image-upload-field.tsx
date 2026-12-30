@@ -2,6 +2,7 @@
 
 import { useId, useRef, useState } from "react";
 import { Alert, Button, SpinnerIcon, XIcon, buttonStyles, cn } from "@/components/ui";
+import { ImageCropper, type CropOptions } from "./image-cropper";
 
 const TYPES = ["image/jpeg", "image/png", "image/webp"];
 const MAX_BYTES = 5 * 1024 * 1024;
@@ -16,7 +17,7 @@ type Finish = (assetId: string) => Promise<{ error?: string; assetId?: string; u
  * only submits the asset id, in a hidden input called `name`.
  */
 export function ImageUploadField({
-  name, initial, start, finish, noun, alt, hint, fit = "cover", error: fieldError, onBusyChange, onChange,
+  name, initial, start, finish, noun, alt, hint, fit = "cover", preview = "square", crop, error: fieldError, onBusyChange, onChange,
 }: {
   name: string;
   initial: UploadedImage;
@@ -27,6 +28,10 @@ export function ImageUploadField({
   alt: string;
   hint: string;
   fit?: "cover" | "contain";
+  /** Shape of the thumbnail: square, or wide for banners. */
+  preview?: "square" | "wide";
+  /** When set, a chosen file opens the cropper first, and only the cropped part is uploaded. */
+  crop?: CropOptions;
   error?: string;
   onBusyChange?: (busy: boolean) => void;
   onChange?: (image: UploadedImage) => void;
@@ -34,6 +39,7 @@ export function ImageUploadField({
   const [image, setImage] = useState<UploadedImage>(initial);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [cropping, setCropping] = useState<File | null>(null);
   const input = useRef<HTMLInputElement>(null);
   const inputId = useId();
 
@@ -46,11 +52,29 @@ export function ImageUploadField({
     onChange?.(next);
   };
 
-  async function upload(file: File) {
+  const clearInput = () => {
+    if (input.current) input.current.value = ""; // allow picking the same file again
+  };
+
+  /** A chosen file: checked, then cropped first if this field crops. */
+  function chosen(file: File) {
     setError(null);
     // Quick checks for a friendly message; the server checks the real bytes after upload.
-    if (!TYPES.includes(file.type)) return setError("Use a JPEG, PNG or WebP photo.");
-    if (file.size > MAX_BYTES) return setError("The photo is larger than 5 MB.");
+    if (!TYPES.includes(file.type)) {
+      clearInput();
+      return setError("Use a JPEG, PNG or WebP photo.");
+    }
+    // A big original is fine when it will be cropped: only the smaller cropped file is sent.
+    if (!crop && file.size > MAX_BYTES) {
+      clearInput();
+      return setError("The photo is larger than 5 MB.");
+    }
+    if (crop) return setCropping(file);
+    void upload(file);
+  }
+
+  async function upload(file: File) {
+    setError(null);
     setWorking(true);
     try {
       const begun = await start({ contentType: file.type, byteSize: file.size });
@@ -62,7 +86,7 @@ export function ImageUploadField({
       choose({ assetId: done.assetId, url: done.url });
     } finally {
       setWorking(false);
-      if (input.current) input.current.value = ""; // allow picking the same file again
+      clearInput();
     }
   }
 
@@ -71,7 +95,10 @@ export function ImageUploadField({
       <input type="hidden" name={name} value={image?.assetId ?? ""} />
       {(error || fieldError) && <Alert tone="danger" role="alert">{error ?? fieldError}</Alert>}
       <div className="flex flex-wrap items-center gap-4">
-        <div className="grid size-28 shrink-0 place-items-center overflow-hidden rounded-control border border-line bg-subtle">
+        <div className={cn(
+          "grid shrink-0 place-items-center overflow-hidden rounded-control border border-line bg-subtle",
+          preview === "wide" ? "aspect-[2/1] w-56" : "size-28",
+        )}>
           {image ? (
             // A plain <img>: the link is short-lived and signed, so it can't go through image optimization.
             // eslint-disable-next-line @next/next/no-img-element
@@ -98,7 +125,7 @@ export function ImageUploadField({
               disabled={busy}
               onChange={(e) => {
                 const file = e.target.files?.[0];
-                if (file) void upload(file);
+                if (file) chosen(file);
               }}
             />
             {image && !busy && (
@@ -110,6 +137,21 @@ export function ImageUploadField({
           <p className="text-xs text-ink-faint">{hint}</p>
         </div>
       </div>
+      {cropping && crop && (
+        <ImageCropper
+          file={cropping}
+          options={crop}
+          title={`Crop ${noun}`}
+          onCancel={() => {
+            setCropping(null);
+            clearInput();
+          }}
+          onDone={(file) => {
+            setCropping(null);
+            void upload(file);
+          }}
+        />
+      )}
     </div>
   );
 }

@@ -20,7 +20,7 @@ export async function customerOrders(browser: Browser, name: string, branch: "Ma
   await page.goto(`${SHOP}/`);
   await page.getByRole("button", { name: "Add Diner Burger" }).click();
   await page.getByRole("dialog", { name: "Diner Burger" }).getByRole("button", { name: /Add to cart/ }).click();
-  await page.getByRole("link", { name: /View cart/ }).click();
+  await page.getByRole("link", { name: /^Checkout ·/ }).click();
   if (branch !== "Main") await page.getByRole("combobox", { name: "Branch" }).selectOption({ label: branch });
   await expect(page.getByRole("complementary", { name: "Order total" })).toContainText("TotalRs 500");
   await page.getByLabel("Name").fill(name);
