@@ -5,7 +5,7 @@ import { getBusinessSettings, getSalesReport, isAppError, MAX_REPORT_DAYS, type 
 import { addDays, localTime } from "@repo/core/hours";
 import { formatMoney } from "@repo/core/money";
 import { STATUS_LABEL } from "@repo/core/order-status";
-import { Alert, Badge, Button, Card, CardHeader, Field, PageHeader, SelectField, cn } from "@/components/ui";
+import { Alert, Badge, Button, Card, CardHeader, DownloadIcon, Field, PageHeader, SelectField, buttonStyles, cn } from "@/components/ui";
 import { pools } from "@/lib/server/db";
 import { handleAppError, requireTenant } from "@/lib/server/session";
 import { AdminShell } from "../../../_components/admin-shell";
@@ -14,6 +14,12 @@ import { STATUS_TONE } from "../orders/format";
 export const metadata: Metadata = { title: "Reports", robots: { index: false } };
 
 type Range = { key: string; label: string; from: string; to: string };
+
+const EXPORTS = [
+  { kind: "orders", label: "Orders" },
+  { kind: "daily", label: "Daily summary" },
+  { kind: "items", label: "Items sold" },
+] as const;
 
 /** Quick choices, as local dates in the business's time zone. */
 function ranges(today: string): Range[] {
@@ -57,6 +63,11 @@ export default async function ReportsPage({ params, searchParams }: PageProps<"/
     if (branchId) q.set("branch", branchId);
     return `/t/${tenantId}/reports?${q}`;
   };
+  const exportHref = (kind: string) => {
+    const q = new URLSearchParams({ kind, from, to });
+    if (branchId) q.set("branch", branchId);
+    return `/t/${tenantId}/reports/export?${q}`;
+  };
   const money = (minor: number) => formatMoney(minor, report?.currency ?? settings.currency);
   const period = from === to ? longDate(from) : `${longDate(from)} to ${longDate(to)}`;
   const branchName = report?.branches.find((b) => b.id === report?.branchId)?.name;
@@ -96,6 +107,27 @@ export default async function ReportsPage({ params, searchParams }: PageProps<"/
       </Card>
 
       {error && !error.fields && <Alert tone="danger" role="alert" className="mb-6">{error.message}</Alert>}
+
+      {report && (
+        <Card className="mb-6">
+          <section aria-labelledby="downloads" className="flex flex-wrap items-center justify-between gap-4 p-5">
+            <div className="min-w-0">
+              <h2 id="downloads" className="text-[0.9375rem] font-semibold text-ink">Download</h2>
+              <p className="mt-0.5 text-sm text-ink-muted">
+                CSV files for Excel or Google Sheets, for these days{branchName ? ` at ${branchName}` : ""}. No customer details are included.
+              </p>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              {EXPORTS.map((x) => (
+                <a key={x.kind} href={exportHref(x.kind)} download className={buttonStyles({ variant: "secondary" })}>
+                  <DownloadIcon />
+                  {x.label}
+                </a>
+              ))}
+            </div>
+          </section>
+        </Card>
+      )}
 
       {report && (
         <div className="space-y-6">

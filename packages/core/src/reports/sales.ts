@@ -48,7 +48,14 @@ const invalid = (fields: Record<string, string>) => new AppError("VALIDATION_FAI
 const days = (from: string, to: string) => Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000) + 1;
 const n = (v: unknown) => Number(v ?? 0);
 
-export async function getSalesReport(router: DeploymentRouter, ctx: TenantContext, input: SalesReportInput): Promise<SalesReport> {
+export const branchNotFound = () => new AppError("NOT_FOUND", "That branch isn't available. Choose another.");
+
+/**
+ * The checks every report and export makes first: `report.view`, valid local dates, at most
+ * MAX_REPORT_DAYS days, and a branch this person may see (the branch's existence is checked
+ * in the transaction).
+ */
+export function checkReportInput(ctx: TenantContext, input: SalesReportInput): { from: string; to: string; branchId: string | null } {
   requirePermission(ctx, "report.view");
   const { from, to } = input ?? ({} as SalesReportInput);
   if (!isDate(from)) throw invalid({ from: "Choose a start date." });
@@ -56,9 +63,13 @@ export async function getSalesReport(router: DeploymentRouter, ctx: TenantContex
   if (to < from) throw invalid({ to: "The end date can't be before the start date." });
   if (days(from, to) > MAX_REPORT_DAYS) throw invalid({ to: `Choose at most ${MAX_REPORT_DAYS} days.` });
   const branchId = input.branchId ? String(input.branchId) : null;
-  const branchNotFound = () => new AppError("NOT_FOUND", "That branch isn't available. Choose another.");
   if (branchId && !UUID.test(branchId)) throw branchNotFound();
   if (branchId && ctx.allowedBranchIds !== "all" && !ctx.allowedBranchIds.includes(branchId)) throw branchNotFound();
+  return { from, to, branchId };
+}
+
+export async function getSalesReport(router: DeploymentRouter, ctx: TenantContext, input: SalesReportInput): Promise<SalesReport> {
+  const { from, to, branchId } = checkReportInput(ctx, input);
 
   return tenantTransaction(router.poolFor(ctx), ctx, async (db) => {
     const settings = (await db.query<{ timezone: string; currency: string }>(
