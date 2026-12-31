@@ -25,8 +25,9 @@ function AddressDialog({ tenantId, current, baseDomain, onClose }: {
   const suffix = `.${baseDomain}`;
   const isSub = !!current?.endsWith(suffix);
   const [kind, setKind] = useState<AddressKind>(state.values?.addressType === "subdomain" || (!state.values && isSub) ? "subdomain" : "custom");
-  const [subdomain, setSubdomain] = useState(state.values?.subdomain ?? (isSub ? current!.slice(0, -suffix.length) : ""));
-  const [domain, setDomain] = useState(state.values?.domain ?? (current && !isSub ? current : ""));
+  // After a refused save, the other kind's box keeps the current address instead of going blank.
+  const [subdomain, setSubdomain] = useState(state.values?.subdomain || (isSub ? current!.slice(0, -suffix.length) : ""));
+  const [domain, setDomain] = useState(state.values?.domain || (current && !isSub ? current : ""));
   const f = state.fields ?? {};
 
   useEffect(() => {

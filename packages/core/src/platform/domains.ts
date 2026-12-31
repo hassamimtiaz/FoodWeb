@@ -71,6 +71,10 @@ export function resolveAddress(
   if (!choice.domain?.trim()) throw refuse("Enter the domain, like restaurant.com.");
   if (!domain) throw refuse("Enter a domain like restaurant.com, without https:// or a path.");
   if (deps.staffHosts.includes(domain)) throw refuse("That address is used by the platform itself.");
+  // "www." in front: the storefront is the bare domain; www sends visitors there (set in Vercel).
+  if (domain.startsWith("www.") && domain.split(".").length > 2) {
+    throw refuse(`Enter it without www, like ${domain.slice(4)}. The www address sends visitors there.`);
+  }
   if (domain.endsWith(`.${deps.baseDomain}`)) {
     throw refuse(`For an address ending in .${deps.baseDomain}, choose "Subdomain" instead.`);
   }

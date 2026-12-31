@@ -40,6 +40,10 @@ describe("resolveAddress", () => {
   it("refuses staff hosts, other platform subdomains and bad names, on the right field", () => {
     expect(fieldsOf(() => resolveAddress({ kind: "custom", domain: "admin.foodweb.store" }, deps)))
       .toEqual({ domain: "That address is used by the platform itself." });
+    expect(fieldsOf(() => resolveAddress({ kind: "custom", domain: "https://www.foodweb.store/" }, deps)))
+      .toEqual({ domain: "Enter it without www, like foodweb.store. The www address sends visitors there." });
+    expect(fieldsOf(() => resolveAddress({ kind: "custom", domain: "www.restaurant.com" }, deps)))
+      .toEqual({ domain: "Enter it without www, like restaurant.com. The www address sends visitors there." });
     expect(fieldsOf(() => resolveAddress({ kind: "custom", domain: "burgers.foodweb.store" }, deps)))
       .toEqual({ domain: 'For an address ending in .foodweb.store, choose "Subdomain" instead.' });
     expect(fieldsOf(() => resolveAddress({ kind: "custom", domain: "" }, deps)))
