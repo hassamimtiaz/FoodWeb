@@ -8,8 +8,8 @@ test("an order goes from the customer to the cashier, the kitchen and back, and 
   const customer = await customerOrders(browser, name);
 
   // The cashier finds it under New, with the customer's phone and the Accept button.
+  // One business: signing in opens it, on Orders for a cashier.
   const cashier = await staff(browser, "cashier.diner@example.test", "/");
-  await cashier.getByRole("link", { name: /Test Diner/ }).click();
   await expect(cashier).toHaveURL(ORDERS);
   await expect(cashier.getByRole("navigation", { name: "Order status" }).getByRole("link", { name: /^New \d+$/ })).toHaveAttribute("aria-current", "page");
   await orderLink(cashier, name).click();

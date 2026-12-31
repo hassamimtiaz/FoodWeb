@@ -1,7 +1,7 @@
 "use server";
 
 import {
-  changeTenantStatus, createBusiness, createOwnerInvite, isAppError, retryProvisioning, revokeInvite,
+  changeStorefrontAddress, changeTenantStatus, createBusiness, createOwnerInvite, isAppError, retryProvisioning, revokeInvite,
   type StatusAction, type TenantStatus,
 } from "@repo/core";
 import { inviteDeps, onboardingDeps, pools } from "@/lib/server/db";
@@ -17,7 +17,7 @@ export type NewBusinessState = {
   redirectTo?: string;
 };
 
-const FIELDS = ["name", "slug", "ownerEmail", "currency", "timezone"] as const;
+const FIELDS = ["name", "slug", "addressType", "domain", "ownerEmail", "currency", "timezone"] as const;
 
 export async function createBusinessAction(_prev: NewBusinessState, form: FormData): Promise<NewBusinessState> {
   const values = Object.fromEntries(FIELDS.map((f) => [f, String(form.get(f) ?? "").slice(0, 200)]));
@@ -28,7 +28,10 @@ export async function createBusinessAction(_prev: NewBusinessState, form: FormDa
     const result = await createBusiness(
       onboardingDeps(),
       principal,
-      { name: values.name!, slug: values.slug!, ownerEmail: values.ownerEmail!, currency: values.currency as "PKR", timezone: values.timezone! },
+      {
+        name: values.name!, slug: values.slug!, ownerEmail: values.ownerEmail!, currency: values.currency as "PKR", timezone: values.timezone!,
+        addressType: values.addressType === "custom" ? "custom" : "subdomain", domain: values.domain,
+      },
       String(form.get("idempotencyKey") ?? ""),
     );
     // Invite the owner once setup is done (spec 16.2 step 7). A replayed request doesn't invite
@@ -39,6 +42,33 @@ export async function createBusinessAction(_prev: NewBusinessState, form: FormDa
     }
     // Succeeded or failed, the detail page shows the setup steps (and Retry on failure).
     return { redirectTo: `/tenants/${result.tenantId}` };
+  } catch (e) {
+    if (isAppError(e) && e.code !== "NOT_FOUND") return { error: e.message, fields: e.fields, values };
+    throw e;
+  }
+}
+
+export type AddressState = {
+  error?: string;
+  fields?: Readonly<Record<string, string>>;
+  values?: { addressType: string; subdomain: string; domain: string };
+  saved?: string;
+};
+
+/** Makes the chosen address the business's one storefront address (ADR-024). */
+export async function changeAddressAction(tenantId: string, _prev: AddressState, form: FormData): Promise<AddressState> {
+  const values = {
+    addressType: form.get("addressType") === "custom" ? "custom" : "subdomain",
+    subdomain: String(form.get("subdomain") ?? "").slice(0, 100),
+    domain: String(form.get("domain") ?? "").slice(0, 300),
+  };
+  const principal = await getPrincipal();
+  if (!principal) return { error: "Your session ended. Sign in again.", values };
+  try {
+    const { hostname } = await changeStorefrontAddress(onboardingDeps(), principal, tenantId, {
+      kind: values.addressType as "subdomain" | "custom", subdomain: values.subdomain, domain: values.domain,
+    });
+    return { saved: hostname };
   } catch (e) {
     if (isAppError(e) && e.code !== "NOT_FOUND") return { error: e.message, fields: e.fields, values };
     throw e;

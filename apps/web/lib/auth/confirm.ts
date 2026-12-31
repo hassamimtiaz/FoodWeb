@@ -2,6 +2,7 @@ import "server-only";
 import type { NextRequest } from "next/server";
 import { safeNext } from "@/lib/auth/safe-next";
 import { setRecoveryCookie } from "@/lib/auth/recovery";
+import { logAuthFailure } from "@/lib/server/auth-errors";
 import { authClient } from "@/lib/server/supabase";
 
 const redirect = (location: string) =>
@@ -14,6 +15,7 @@ const redirect = (location: string) =>
  * - Password reset: `token_hash` with type `recovery`. Signs the person in on this host and
  *   marks the session as a reset, then opens /reset-password. A used or expired link goes to
  *   /forgot-password with a note.
+ * A sign-up link that fails goes to /login with a note and a reference to the server log line.
  * Redirects are relative, so they stay on this host.
  */
 export async function handleAuthConfirm(request: NextRequest): Promise<Response> {
@@ -25,7 +27,10 @@ export async function handleAuthConfirm(request: NextRequest): Promise<Response>
 
   if (tokenHash && type === "recovery") {
     const { data, error } = await supabase.auth.verifyOtp({ type, token_hash: tokenHash });
-    if (error || !data.user) return redirect("/forgot-password?expired=1");
+    if (error || !data.user) {
+      logAuthFailure("email link", error ?? new Error("no user for recovery link"));
+      return redirect("/forgot-password?expired=1");
+    }
     await setRecoveryCookie(data.user.id);
     return redirect("/reset-password");
   }
@@ -36,5 +41,7 @@ export async function handleAuthConfirm(request: NextRequest): Promise<Response>
     : tokenHash && (type === "signup" || type === "email")
       ? await supabase.auth.verifyOtp({ type, token_hash: tokenHash })
       : { error: new Error("missing parameters") };
-  return redirect(error ? `/login?next=${encodeURIComponent(next)}` : next);
+  if (!error) return redirect(next);
+  const ref = logAuthFailure("email link", error);
+  return redirect(`/login?next=${encodeURIComponent(next)}&link=failed&ref=${ref}`);
 }

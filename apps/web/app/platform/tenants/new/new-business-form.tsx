@@ -4,8 +4,9 @@ import { useActionState, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Alert, Button, Field, SelectField, SpinnerIcon } from "@/components/ui";
 import { createBusinessAction, type NewBusinessState } from "../actions";
+import { AddressKindChoice, DOMAIN_HINT, type AddressKind } from "../address-choice";
 
-/** Suggests a storefront address from the business name: "Food Web" -> "food-web". */
+/** Suggests a short name (and subdomain) from the business name: "Food Web" -> "food-web". */
 function suggestSlug(name: string) {
   return name
     .normalize("NFKD")
@@ -34,6 +35,8 @@ export function NewBusinessForm({
   const [name, setName] = useState(v.name ?? "");
   const [slug, setSlug] = useState(v.slug ?? "");
   const [slugEdited, setSlugEdited] = useState(false);
+  const [kind, setKind] = useState<AddressKind>(v.addressType === "subdomain" ? "subdomain" : "custom");
+  const [domain, setDomain] = useState(v.domain ?? "");
 
   useEffect(() => {
     if (state.redirectTo) router.replace(state.redirectTo);
@@ -65,21 +68,40 @@ export function NewBusinessForm({
           }}
           error={f.name}
         />
+        <AddressKindChoice value={kind} onChange={setKind} baseDomain={baseDomain} error={f.addressType} />
+        {kind === "custom" && (
+          <Field
+            label="Domain"
+            name="domain"
+            required
+            maxLength={260}
+            autoCapitalize="none"
+            spellCheck={false}
+            inputMode="url"
+            placeholder="restaurant.com"
+            value={domain}
+            onChange={(e) => setDomain(e.target.value)}
+            hint={DOMAIN_HINT}
+            error={f.domain}
+          />
+        )}
         <Field
-          label="Storefront address"
+          label={kind === "custom" ? "Short name" : "Subdomain"}
           name="slug"
           required
           maxLength={40}
           autoCapitalize="none"
           spellCheck={false}
           placeholder="food-web"
-          suffix={`.${baseDomain}`}
+          suffix={kind === "subdomain" ? `.${baseDomain}` : undefined}
           value={slug}
           onChange={(e) => {
             setSlugEdited(true);
             setSlug(e.target.value.toLowerCase());
           }}
-          hint="Lowercase letters, numbers and hyphens. It can't be changed later in this version."
+          hint={kind === "custom"
+            ? "Used inside the platform, for example in file names. Lowercase letters, numbers and hyphens."
+            : "Lowercase letters, numbers and hyphens. The address can be changed later on the business's page."}
           error={f.slug}
         />
       </fieldset>

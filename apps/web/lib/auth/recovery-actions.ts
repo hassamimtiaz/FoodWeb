@@ -2,6 +2,7 @@
 
 import { headers } from "next/headers";
 import { z } from "zod";
+import { isRateLimited, logAuthFailure, describeAuthFailure, weakPasswordMessage } from "@/lib/server/auth-errors";
 import { allow } from "@/lib/server/rate-limit";
 import { authClient } from "@/lib/server/supabase";
 import { newPassword } from "./passwords";
@@ -45,9 +46,10 @@ export async function requestPasswordReset(_prev: ForgotState, form: FormData): 
   const supabase = await authClient();
   const { error } = await supabase.auth.resetPasswordForEmail(address, { redirectTo: confirmUrl(await currentPortal()) });
   if (error) {
-    if (error.code === "over_email_send_rate_limit" || error.status === 429) return { error: BUSY, email };
-    console.error("password reset email failed", { status: error.status, code: error.code });
-    return { error: "Couldn't send the link right now. Try again in a few minutes.", email };
+    if (isRateLimited(error)) return { error: BUSY, email };
+    // Same wording whatever the cause, so the answer never hints whether an account exists;
+    // the reference leads to Auth's actual reason in the server log.
+    return { error: `Couldn't send the link right now. Try again in a few minutes. Reference ${logAuthFailure("password reset email", error)}.`, email };
   }
   return { sent: true, email };
 }
@@ -73,10 +75,9 @@ export async function setNewPassword(_prev: ResetState, form: FormData): Promise
   const { error } = await supabase.auth.updateUser({ password: parsed.data.password });
   if (error) {
     if (error.code === "same_password") return { fieldErrors: { password: "Choose a password different from your current one." } };
-    if (error.code === "weak_password") return { fieldErrors: { password: "Choose a stronger password." } };
+    if (error.code === "weak_password") return { fieldErrors: { password: weakPasswordMessage(error) } };
     if (error.status === 401 || error.code === "session_not_found" || error.code === "session_expired") return { expired: true };
-    console.error("password update failed", { status: error.status, code: error.code });
-    return { error: "Couldn't change your password. Try again." };
+    return { error: describeAuthFailure("password update", error) };
   }
 
   // Other sessions on this account (another device, a stolen session) lose their refresh

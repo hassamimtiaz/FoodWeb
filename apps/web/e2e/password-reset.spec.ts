@@ -107,7 +107,7 @@ test("an unknown email gets the same answer and no email", async ({ page }) => {
 
 test("an ordinary sign-in can't change the password without a reset link", async ({ page }) => {
   await signIn(page, ADMIN, "owner.grill@example.test", "password123");
-  await expect(page.getByRole("heading", { name: "Your businesses" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Dashboard" })).toBeVisible();
   await page.goto(`${ADMIN}/reset-password`);
   await expect(page.getByRole("alert").filter({ hasText: "This reset link has expired or was already used" })).toBeVisible();
   await expect(page.getByLabel(/^New password/)).toHaveCount(0);
@@ -129,4 +129,14 @@ test("a platform owner resets their password on the platform console", async ({ 
   const fresh = await (await browser.newContext()).newPage();
   await signIn(fresh, PLATFORM, PLATFORM_OWNER, NEW_PASSWORD);
   await expect(fresh).toHaveURL(`${PLATFORM}/tenants`);
+});
+
+test("a sign-up email link that fails explains why on the sign-in page, with a reference", async ({ page }) => {
+  await page.goto(`${ADMIN}/auth/confirm?token_hash=not-a-real-token&type=email&next=%2Finvite%2Fabc`);
+  await expect(page).toHaveURL(/\/login\?next=%2Finvite%2Fabc&link=failed&ref=[0-9A-F]{8}$/);
+  const note = page.getByRole("status").filter({ hasText: "That email link didn't work" });
+  await expect(note).toContainText(/Reference [0-9A-F]{8}\./);
+  // A made-up reference is never shown, so the address can't put text on the page.
+  await page.goto(`${ADMIN}/login?link=failed&ref=${encodeURIComponent("call 0300 now")}`);
+  await expect(page.getByRole("status").filter({ hasText: "That email link didn't work" })).not.toContainText("Reference");
 });

@@ -56,7 +56,7 @@ export async function AdminShell({ ctx, active, children }: { ctx: TenantContext
         title: ctx.name,
         subtitle: roleLabel(ctx.role),
         avatarSeed: ctx.tenantId,
-        href: "/",
+        href: "/?pick=1", // the list, even for someone with one business (who'd otherwise go straight back)
         linkLabel: "Switch business",
         switchable: true,
       }}

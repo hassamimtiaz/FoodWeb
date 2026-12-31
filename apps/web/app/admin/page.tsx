@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import {
   Avatar, Badge, Card, ChevronRightIcon, EmptyState, PageHeader, ProductMark, StoreIcon, ThemeToggle, cardStyles, cn,
 } from "@/components/ui";
@@ -10,10 +11,16 @@ import { SignOutButton } from "@/components/auth/sign-out-button";
 
 export const metadata: Metadata = { title: "Your businesses", robots: { index: false } };
 
-/** Business picker (spec 13.2): only the signed-in person's own active memberships. */
-export default async function BusinessesPage() {
+/**
+ * Business picker (spec 13.2): only the signed-in person's own active memberships. Someone with
+ * exactly one business goes straight to its start page (e.g. "Get ready to open" while it's
+ * being set up); the list stays reachable from the business switcher.
+ */
+export default async function BusinessesPage({ searchParams }: PageProps<"/admin">) {
   const principal = await requirePrincipal("/");
   const businesses = await myBusinesses();
+  const { pick } = await searchParams;
+  if (businesses.length === 1 && pick === undefined) redirect(`/t/${businesses[0]!.tenantId}`);
   const product = serverEnv().PRODUCT_NAME;
   const who = principal.email ?? "This account";
 

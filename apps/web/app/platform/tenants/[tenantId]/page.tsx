@@ -16,12 +16,14 @@ import { AuditList } from "../../_components/audit";
 import { RevokeInviteButton, SendInviteForm } from "./owner-invite";
 import { StatusActions } from "./status-actions";
 import { RetryButton } from "./retry-button";
+import { ChangeAddress } from "./change-address";
+import { serverEnv } from "@/lib/server/env";
 
 export const metadata: Metadata = { title: "Business", robots: { index: false } };
 
 const STEP_LABELS: Record<ProvisioningStep, { title: string; detail: string }> = {
   data_plane: { title: "Create business records", detail: "Business, settings and the first branch" },
-  domain: { title: "Register storefront address", detail: "Platform subdomain, unpublished" },
+  domain: { title: "Register storefront address", detail: "Subdomain or own domain, unpublished" },
   health_check: { title: "Check the setup", detail: "Everything is in place and isolated" },
   activate: { title: "Open for setup", detail: "The owner can start configuring" },
 };
@@ -206,7 +208,14 @@ export default async function TenantDetailPage({ params }: PageProps<"/platform/
           <Card className="overflow-hidden">
             <CardHeader title="Business" />
             <dl className="divide-y divide-line">
-              <Detail label="Storefront address">{tenant.primaryHost ?? "Not registered yet"}</Detail>
+              <Detail label="Storefront address">
+                <span className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="break-all">{tenant.primaryHost ?? "Not registered yet"}</span>
+                  {(tenant.status === "onboarding" || tenant.status === "active" || tenant.status === "suspended") && (
+                    <ChangeAddress tenantId={tenant.id} current={tenant.primaryHost} baseDomain={serverEnv().PLATFORM_BASE_DOMAIN} />
+                  )}
+                </span>
+              </Detail>
               <Detail label="Currency">{tenant.currency ?? "—"}</Detail>
               <Detail label="Time zone">{tenant.timezone?.replaceAll("_", " ") ?? "—"}</Detail>
               <Detail label="Server">{tenant.deploymentName}</Detail>

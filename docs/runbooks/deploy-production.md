@@ -199,28 +199,19 @@ two secrets don't match; fix the Vault value (no rescheduling needed).
 
 ## 10. Set up Food Web
 
-1. **Platform console → New business:** name `Food Web`, address `foodweb`, currency PKR,
-   time zone Asia/Karachi. It gets the automatic address `foodweb.foodweb.store`.
+1. **Platform console → New business:** name `Food Web`, storefront address **Own domain**
+   `foodweb.store`, short name `foodweb`, currency PKR, time zone Asia/Karachi. Add the domain
+   in Vercel and DNS (step 8) before customers need it.
 2. **Invite the owner** from the business page; the email comes from `mail.foodweb.store`.
    Open it, create the account, confirm the email, accept.
 3. **In the admin (`admin.foodweb.store`):** branding and logo, contact details, the branch
    address, hours and order methods, the menu with photos, and alert addresses on Settings →
    Notifications. Your local data doesn't move to production; enter the real data here.
-4. **Make `foodweb.store` the storefront address.** The custom-domain screens (DOM-002)
-   aren't built yet, so attach it in the SQL Editor, only after step 8 shows `foodweb.store`
-   valid:
-
-   ```sql
-   begin;
-   update platform.tenant_domains set is_primary = false
-    where tenant_id = (select id from platform.tenants where slug = 'foodweb');
-   insert into platform.tenant_domains (tenant_id, hostname, type, status, tls_ready, is_primary, verified_at)
-   select id, 'foodweb.store', 'custom', 'active', true, true, now() from platform.tenants where slug = 'foodweb';
-   update platform.tenants set routing_revision = routing_revision + 1 where slug = 'foodweb';
-   commit;
-   ```
-
-   Links in the admin, emails and the publish page now use `foodweb.store`.
+4. **If Food Web was created with a subdomain** (for example `foodweb.foodweb.store`):
+   Platform console → the business → **Storefront address → Change** → **Own domain** →
+   `foodweb.store` → Save address (needs migration `20270107000100_platform_domain_changes`,
+   ADR-024). The old address stops working at once. Links in the admin, emails and the
+   publish page then use `foodweb.store`.
 5. **Get ready to open → Publish storefront** (as the owner).
 
 ## 11. Check everything

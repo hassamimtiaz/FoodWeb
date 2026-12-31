@@ -1,6 +1,7 @@
 "use server";
 
 import { z } from "zod";
+import { describeAuthFailure } from "@/lib/server/auth-errors";
 import { authClient } from "@/lib/server/supabase";
 import { safeNext } from "./safe-next";
 
@@ -22,7 +23,11 @@ export async function signIn(_prev: LoginState, form: FormData): Promise<LoginSt
   const supabase = await authClient();
   const { error } = await supabase.auth.signInWithPassword(parsed.data);
   if (error) {
-    return { error: error.code === "invalid_credentials" ? "Wrong email or password." : "Couldn't sign you in. Try again.", email };
+    if (error.code === "invalid_credentials") return { error: "Wrong email or password.", email };
+    if (error.code === "email_not_confirmed") {
+      return { error: "Confirm your email first: open the link we sent when you created your account.", email };
+    }
+    return { error: describeAuthFailure("sign-in", error), email };
   }
   return { redirectTo: safeNext(form.get("next")) };
 }

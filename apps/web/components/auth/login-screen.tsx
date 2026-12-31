@@ -1,11 +1,12 @@
 import type { ReactNode } from "react";
-import { CheckIcon, ProductMark, ThemeToggle } from "@/components/ui";
+import { Alert, CheckIcon, ProductMark, ThemeToggle } from "@/components/ui";
 import { LoginForm } from "./login-form";
 
 /**
  * Split-screen sign-in shared by the staff portals. Each portal supplies its own wording;
  * the session cookie is host-only, so signing in on one portal never signs in on another.
  * `children` replaces the sign-in form (the forgot and reset password pages use the same screen).
+ * `notice` shows above the form, e.g. why an email link didn't work.
  */
 export function LoginScreen({
   productName,
@@ -15,6 +16,7 @@ export function LoginScreen({
   headline,
   points,
   next = "/",
+  notice,
   children,
 }: {
   productName: string;
@@ -24,6 +26,7 @@ export function LoginScreen({
   headline: string;
   points: string[];
   next?: string;
+  notice?: ReactNode;
   children?: ReactNode;
 }) {
   return (
@@ -38,6 +41,7 @@ export function LoginScreen({
           <div className="w-full max-w-sm">
             <h1 className="text-[1.75rem] font-semibold tracking-tight">{title}</h1>
             <p className="mt-2 text-[0.9375rem] text-ink-muted">{description}</p>
+            {notice && <Alert tone="warning" role="status" className="mt-6">{notice}</Alert>}
             <div className="mt-8">
               {children ?? <LoginForm next={next} />}
             </div>

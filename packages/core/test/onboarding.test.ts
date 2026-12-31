@@ -18,7 +18,7 @@ afterAll(() => Promise.all([platform.end(), app.end(), owner.end()]));
 const ISSUER = "http://127.0.0.1:54321/auth/v1";
 const SHARED_POOL = "00000000-0000-4000-c000-000000000001";
 const B = "00000000-0000-4000-a000-00000000000b";
-const deps: OnboardingDeps = { platform, router: createDeploymentRouter({ [SHARED_POOL]: app }), deploymentId: SHARED_POOL, baseDomain: "localhost" };
+const deps: OnboardingDeps = { platform, router: createDeploymentRouter({ [SHARED_POOL]: app }), deploymentId: SHARED_POOL, baseDomain: "localhost", staffHosts: ["admin.localhost", "platform.localhost"] };
 // A router that knows no deployment: the data-plane step fails.
 const broken: OnboardingDeps = { ...deps, router: createDeploymentRouter({}) };
 
@@ -68,7 +68,10 @@ describe("createBusiness", () => {
     const { rows: [job] } = await owner.query(
       "select state, input, completed_steps from platform.provisioning_jobs where id = $1", [result.jobId]);
     expect(job.state).toBe("succeeded");
-    expect(job.input).toEqual({ ownerEmail: "new.owner@example.test", currency: "PKR", timezone: "Asia/Karachi" });
+    expect(job.input).toEqual({
+      ownerEmail: "new.owner@example.test", currency: "PKR", timezone: "Asia/Karachi",
+      hostname: `${slug}.localhost`, domainType: "platform_subdomain",
+    });
     expect(Object.keys(job.completed_steps).sort()).toEqual(["activate", "data_plane", "domain", "health_check"]);
 
     const { rows: audit } = await owner.query(
@@ -117,13 +120,15 @@ describe("failure and retry", () => {
   it("records a failed step safely, then a retry finishes without duplicates", async () => {
     const op = await operator();
     const slug = newSlug();
-    // Someone else already holds the storefront address: the domain step fails after the data plane is done.
+    // The address is free when the business is created (one already in use is refused up front,
+    // see test/domains.test.ts). Setup stops at the data plane; meanwhile someone else takes the
+    // address, so the retry gets past the data plane and fails at the domain step.
+    const failed = await createBusiness(broken, op, input(slug), key());
+    expect(failed.state).toBe("failed");
     await owner.query(
       `insert into platform.tenant_domains (tenant_id, hostname, type, status, tls_ready, is_primary)
        values ($1, $2, 'custom', 'pending', false, false)`, [B, `${slug}.localhost`]);
-
-    const failed = await createBusiness(deps, op, input(slug), key());
-    expect(failed.state).toBe("failed");
+    expect(await retryProvisioning(deps, op, failed.jobId)).toMatchObject({ state: "failed" });
     const before = await getTenantForPlatform(platform, op, failed.tenantId);
     expect(before.status).toBe("provisioning_failed");
     expect(before.job).toMatchObject({
@@ -138,7 +143,7 @@ describe("failure and retry", () => {
 
     const after = await getTenantForPlatform(platform, op, failed.tenantId);
     expect(after).toMatchObject({ status: "onboarding", primaryHost: `${slug}.localhost`, pendingOwnerEmail: "new.owner@example.test" });
-    expect(after.job).toMatchObject({ state: "succeeded", attempt: 2, error: null, retryable: false });
+    expect(after.job).toMatchObject({ state: "succeeded", attempt: 3, error: null, retryable: false });
     expect(await dataPlaneCounts(failed.tenantId)).toEqual({ tenants: 1, settings: 1, branches: 1, branding: 1 });
   });
 

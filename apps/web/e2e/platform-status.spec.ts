@@ -70,6 +70,7 @@ test("archiving needs the address typed, then the business moves to the Archived
   const slug = `closing-down-${suffix}`;
   await signIn(page, PLATFORM, "platform@example.test", "/tenants/new");
   await page.getByLabel("Business name").fill(name);
+  await page.getByRole("radio", { name: /^Subdomain/ }).check();
   await page.getByLabel("Owner's email").fill(`owner.${suffix}@example.test`);
   await page.getByRole("button", { name: "Create business" }).click();
   await expect(page.getByRole("heading", { name })).toBeVisible();

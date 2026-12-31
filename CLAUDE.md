@@ -6,7 +6,7 @@ The product name will change: never hardcode a brand in code; brands come from t
 ## Source of truth
 
 1. `docs/architecture/Restaurant-SaaS-Technical-Specification.md` (the spec)
-2. `docs/adr/`: decisions that add to or change the spec. ADR-015 to ADR-023 matter most today:
+2. `docs/adr/`: decisions that add to or change the spec. ADR-015 to ADR-024 matter most today:
    - **ADR-015:** no NestJS yet. Next.js server code is the backend, but all business logic
      and SQL live in `packages/core` (no Next.js imports there), so NestJS can wrap it later.
    - **ADR-016:** one migration folder; each migration touches one plane, named
@@ -28,6 +28,10 @@ The product name will change: never hardcode a brand in code; brands come from t
      (`app.stock_movements`) is insert-only; stock is per branch in one base unit (piece, g, ml);
      cost is a weighted average kept as fractional minor units per base unit; totals are whole
      minor units; stock may go below zero; stock leaves when an order is completed.
+   - **ADR-024:** the platform owner picks each storefront address (own domain, or a subdomain
+     of `PLATFORM_BASE_DOMAIN`) when creating a business and can change it later
+     (`platform/domains.ts`); active at once, no ownership check; old addresses are switched
+     off, never deleted. Restaurant-requested domains with a TXT check (DOM-002) come later.
 
 Never change the data model or a security rule silently. If the spec doesn't fit, write an ADR.
 

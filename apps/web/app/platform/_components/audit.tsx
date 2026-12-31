@@ -16,6 +16,7 @@ export const AUDIT_ACTIONS: Record<string, string> = {
   "tenant.resume": "Business resumed",
   "tenant.archive": "Business archived",
   "tenant.publish": "Storefront published",
+  "tenant.domain.change": "Storefront address changed",
 };
 
 /** Filter choices on the audit page: a family matches all its actions. */
@@ -24,6 +25,7 @@ export const AUDIT_FILTERS: { value: string; label: string }[] = [
   { value: "tenant.provision", label: "Setup" },
   { value: "tenant.invite", label: "Invitations" },
   { value: "tenant.publish", label: "Published" },
+  { value: "tenant.domain", label: "Address changed" },
   { value: "tenant.suspend", label: "Suspended" },
   { value: "tenant.resume", label: "Resumed" },
   { value: "tenant.archive", label: "Archived" },

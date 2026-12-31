@@ -13,7 +13,11 @@ async function signIn(page: Page, email: string, next = "/") {
 }
 
 test("an owner sees only their business, starting on its dashboard, and its menu", async ({ page }) => {
+  // One business: signing in opens it straight away, on its start page.
   await signIn(page, "owner.grill@example.test");
+  await expect(page.getByRole("heading", { level: 1, name: "Dashboard" })).toBeVisible();
+  // Switch business still shows the list, with only their own business.
+  await page.getByRole("link", { name: /Test Grill.*Switch business/ }).click();
   await expect(page.getByRole("heading", { name: "Your businesses" })).toBeVisible();
   await expect(page.getByRole("link", { name: /Test Grill/ })).toBeVisible();
   await expect(page.getByRole("link", { name: /Test Pizza/ })).toHaveCount(0);
@@ -29,7 +33,7 @@ test("an owner sees only their business, starting on its dashboard, and its menu
 
 test("an owner gets 404 for another business, even with its exact id", async ({ page }) => {
   await signIn(page, "owner.grill@example.test");
-  await expect(page.getByRole("heading", { name: "Your businesses" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Dashboard" })).toBeVisible();
   const res = await page.goto(`${ADMIN}/t/${B}/menu`);
   expect(res?.status()).toBe(404);
   await expect(page.getByText("Margherita")).toHaveCount(0);
@@ -103,12 +107,13 @@ test("the theme can be switched and is remembered", async ({ page }) => {
 
 test("sign-in never redirects to another site", async ({ page }) => {
   await signIn(page, "owner.grill@example.test", "//evil.example/steal");
-  await expect(page).toHaveURL(`${ADMIN}/`);
+  // Back to this host's start: their one business's dashboard.
+  await expect(page).toHaveURL(new RegExp(`^${ADMIN}/t/[0-9a-f-]{36}/dashboard$`));
 });
 
 test("the session cookie is host-only and sign-out ends it", async ({ page, context }) => {
   await signIn(page, "owner.grill@example.test");
-  await expect(page.getByRole("heading", { name: "Your businesses" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Dashboard" })).toBeVisible();
   const auth = (await context.cookies()).filter((c) => c.name.includes("auth-token"));
   expect(auth.length).toBeGreaterThan(0);
   for (const c of auth) expect(c.domain).toBe("admin.localhost");

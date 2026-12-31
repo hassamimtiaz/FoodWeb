@@ -24,7 +24,10 @@ export function pools() {
 export function onboardingDeps(): OnboardingDeps {
   const env = serverEnv();
   const { platform, router } = pools();
-  return { platform, router, deploymentId: env.APP_DEPLOYMENT_ID, baseDomain: env.PLATFORM_BASE_DOMAIN };
+  return {
+    platform, router, deploymentId: env.APP_DEPLOYMENT_ID, baseDomain: env.PLATFORM_BASE_DOMAIN,
+    staffHosts: [env.ADMIN_HOST, env.PLATFORM_HOST],
+  };
 }
 
 /** Resend when configured (never sends to reserved test domains); null shows links to copy instead. */

@@ -1,6 +1,6 @@
 -- GENERATED FILE, do not edit. Rebuild with: pnpm db:schema
 -- Complete schema for a NEW, EMPTY Supabase project. Existing databases: use pnpm db:push.
--- Includes migrations up to: 20270106000100_app_inventory_stock.sql
+-- Includes migrations up to: 20270107000100_platform_domain_changes.sql
 
 -- >>> 20261221000100_platform_schema.sql
 
@@ -1197,3 +1197,13 @@ grant select, insert on app.ingredient_stock to app_runtime;
 grant update (quantity, avg_unit_cost, updated_at) on app.ingredient_stock to app_runtime;
 -- The history is permanent: no update, no delete.
 grant select, insert on app.stock_movements to app_runtime;
+
+-- >>> 20270107000100_platform_domain_changes.sql
+
+-- Storefront addresses chosen and changed by the platform owner (ADR-024).
+-- Changing a business's address switches the old row off (status 'disabled', not primary) and
+-- the new one on, so the control-plane login needs to update those two columns. Rows are never
+-- deleted: the history of addresses stays, and a hostname stays tied to the business that had it.
+-- No existing rows change.
+
+grant update (status, is_primary) on platform.tenant_domains to platform_runtime;

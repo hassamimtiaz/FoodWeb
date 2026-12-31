@@ -19,7 +19,7 @@ afterAll(() => Promise.all([platform.end(), app.end(), owner.end()]));
 const ISSUER = "http://127.0.0.1:54321/auth/v1";
 const SHARED_POOL = "00000000-0000-4000-c000-000000000001";
 const onboarding: OnboardingDeps = {
-  platform, router: createDeploymentRouter({ [SHARED_POOL]: app }), deploymentId: SHARED_POOL, baseDomain: "localhost",
+  platform, router: createDeploymentRouter({ [SHARED_POOL]: app }), deploymentId: SHARED_POOL, baseDomain: "localhost", staffHosts: ["admin.localhost", "platform.localhost"],
 };
 
 /** Records messages instead of sending them. */

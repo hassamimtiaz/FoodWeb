@@ -27,6 +27,10 @@ export {
   type NewBusinessInput, type OnboardingDeps, type ProvisioningOutcome, type ProvisioningStep,
 } from "./platform/onboarding";
 export {
+  changeStorefrontAddress, normalizeDomainInput, resolveAddress,
+  type AddressChoice, type AddressKind, type DomainDeps,
+} from "./platform/domains";
+export {
   recordPlatformAudit, listPlatformAudit, type PlatformAuditEntry, type PlatformAuditView, type AuditFilter,
 } from "./platform/audit";
 export {

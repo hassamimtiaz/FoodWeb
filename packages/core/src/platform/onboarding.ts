@@ -9,6 +9,7 @@ import type { Principal } from "../identity/identity";
 import { isReservedSlug, isValidSlug } from "../tenancy/host";
 import { requirePlatformOwner } from "./access";
 import { recordPlatformAudit } from "./audit";
+import { addressTakenError, resolveAddress, type ResolvedAddress } from "./domains";
 
 /*
  * Assisted onboarding (spec 8.1, 16.2; M2 ONB-002/003), operator-created path.
@@ -31,8 +32,10 @@ export type OnboardingDeps = {
   router: DeploymentRouter;
   /** The shared deployment new businesses are placed on (APP_DEPLOYMENT_ID). */
   deploymentId: string;
-  /** Storefront subdomains are `{slug}.{baseDomain}` (PLATFORM_BASE_DOMAIN). */
+  /** Storefront subdomains are `{name}.{baseDomain}` (PLATFORM_BASE_DOMAIN). */
   baseDomain: string;
+  /** ADMIN_HOST and PLATFORM_HOST, which can never be a storefront address. */
+  staffHosts: readonly string[];
 };
 
 export const newBusinessSchema = z.object({
@@ -45,6 +48,9 @@ export const newBusinessSchema = z.object({
     .max(40, "Use at most 40 characters.")
     .refine(isValidSlug, "Use lowercase letters, numbers and single hyphens, starting and ending with a letter or number.")
     .refine((s) => !isReservedSlug(s), "That address is reserved. Choose another."),
+  // Storefront address (ADR-024): a subdomain named after `slug`, or a whole domain.
+  addressType: z.enum(["subdomain", "custom"], "Choose a kind of address.").default("subdomain"),
+  domain: z.string().max(260).optional(),
   ownerEmail: z.string().trim().toLowerCase().pipe(z.email("Enter a valid email address.")),
   currency: z.enum(SUPPORTED_CURRENCIES, "Choose a currency from the list."),
   timezone: z.string().refine(isValidTimeZone, "Choose a time zone from the list."),
@@ -86,8 +92,11 @@ export async function createBusiness(
   const parsed = newBusinessSchema.safeParse(input);
   if (!parsed.success) throw validationError(parsed.error);
   if (!IDEMPOTENCY_KEY.test(idempotencyKey)) throw new AppError("VALIDATION_FAILED", "Reload the page and try again.");
+  const address = resolveAddress(
+    { kind: parsed.data.addressType, subdomain: parsed.data.slug, domain: parsed.data.domain }, deps, "slug",
+  );
 
-  const reserved = await reserve(deps, principal, parsed.data, idempotencyKey);
+  const reserved = await reserve(deps, principal, parsed.data, address, idempotencyKey);
   if (reserved.replayed) return reserved;
   const state = await runProvisioning(deps, reserved.jobId, principal.identityId);
   return { ...reserved, state };
@@ -98,6 +107,7 @@ async function reserve(
   deps: OnboardingDeps,
   principal: Principal,
   business: NewBusiness,
+  address: ResolvedAddress,
   idempotencyKey: string,
 ): Promise<ProvisioningOutcome> {
   const replay = async (): Promise<ProvisioningOutcome | null> => {
@@ -112,6 +122,8 @@ async function reserve(
 
   const earlier = await replay();
   if (earlier) return earlier;
+  const taken = await addressTakenError(deps.platform, address.hostname, null, address.type === "custom" ? "domain" : "slug");
+  if (taken) throw taken;
 
   const db = await deps.platform.connect();
   try {
@@ -138,12 +150,13 @@ async function reserve(
        values ($1, 'provision', $2, 'running', $3, $4) returning id`,
       [tenantId, idempotencyKey, JSON.stringify({
         ownerEmail: business.ownerEmail, currency: business.currency, timezone: business.timezone,
+        hostname: address.hostname, domainType: address.type,
       }), principal.identityId],
     );
 
     await recordPlatformAudit(db, {
       actorId: principal.identityId, tenantId, action: "tenant.create", target: `tenant:${tenantId}`,
-      result: "success", metadata: { slug: business.slug },
+      result: "success", metadata: { slug: business.slug, hostname: address.hostname },
     });
     await db.query("COMMIT");
     return { tenantId, jobId: job.rows[0]!.id, state: "failed", replayed: false };
@@ -156,7 +169,9 @@ async function reserve(
       if (winner) return winner;
     }
     if (isUniqueViolation(error, "tenants_slug_key")) {
-      throw new AppError("VALIDATION_FAILED", "Check the highlighted fields.", { slug: "That address is already taken." });
+      throw new AppError("VALIDATION_FAILED", "Check the highlighted fields.", {
+        slug: address.type === "custom" ? "That short name is already taken." : "That address is already taken.",
+      });
     }
     throw error;
   } finally {
@@ -171,7 +186,8 @@ type JobRow = {
   name: string;
   created_by: string;
   deployment_id: string;
-  input: { currency: string; timezone: string };
+  // hostname/domainType: absent on jobs created before ADR-024, which always used the subdomain.
+  input: { currency: string; timezone: string; hostname?: string; domainType?: "platform_subdomain" | "custom" };
   completed_steps: Record<string, string>;
   attempt: number;
 };
@@ -203,14 +219,15 @@ const STEPS: Record<ProvisioningStep, (c: StepContext) => Promise<void>> = {
     });
   },
 
-  // Step 4: the platform subdomain, served by the wildcard DNS/TLS route (DOM-001).
+  // Step 4: the storefront address chosen at creation (ADR-024): a platform subdomain or a
+  // domain the platform owner connects by hand.
   async domain({ deps, job }) {
-    const hostname = `${job.slug}.${deps.baseDomain}`;
+    const hostname = job.input.hostname ?? `${job.slug}.${deps.baseDomain}`;
     await deps.platform.query(
       `insert into platform.tenant_domains (tenant_id, hostname, type, status, tls_ready, is_primary, verified_at)
-       values ($1, $2, 'platform_subdomain', 'active', true, true, now())
+       values ($1, $2, $3, 'active', true, true, now())
        on conflict (hostname) do nothing`,
-      [job.tenant_id, hostname],
+      [job.tenant_id, hostname, job.input.domainType ?? "platform_subdomain"],
     );
     const { rows } = await deps.platform.query<{ tenant_id: string }>(
       "select tenant_id from platform.tenant_domains where hostname = $1",

@@ -13,8 +13,8 @@ const tileCount = async (page: Page, label: string) =>
   Number(/: (\d+)\./.exec((await tile(page, label).getAttribute("aria-label")) ?? "")?.[1] ?? NaN);
 
 test("an owner starts on the dashboard and sees a new order arrive", async ({ browser }) => {
+  // Their only business opens straight after signing in, on the dashboard.
   const owner = await staff(browser, "owner.diner@example.test", "/");
-  await owner.getByRole("link", { name: /Test Diner/ }).click();
   await expect(owner).toHaveURL(DASHBOARD);
   await expect(owner.getByRole("heading", { level: 1, name: "Dashboard" })).toBeVisible();
   await expect(owner.getByRole("navigation").getByRole("link", { name: "Dashboard" }).first()).toBeVisible();
@@ -48,7 +48,6 @@ test("a business with nothing waiting is all caught up", async ({ browser }) => 
 
 test("a cashier sees the queue but no sales, and still starts on Orders", async ({ browser }) => {
   const cashier = await staff(browser, "cashier.diner@example.test", "/");
-  await cashier.getByRole("link", { name: /Test Diner/ }).click();
   await expect(cashier).toHaveURL(`${ADMIN}/t/${DINER}/orders`);
   await cashier.getByRole("navigation").getByRole("link", { name: "Dashboard" }).first().click();
   await expect(cashier).toHaveURL(DASHBOARD);
@@ -70,7 +69,6 @@ test("the kitchen sees counts with no money", async ({ browser }) => {
 
 test("a branch manager sees only their branch", async ({ browser }) => {
   const manager = await staff(browser, "manager.diner@example.test", "/");
-  await manager.getByRole("link", { name: /Test Diner/ }).click();
   await expect(manager).toHaveURL(DASHBOARD);
   const taking = manager.getByRole("region", { name: "Taking orders" });
   await expect(taking.getByRole("listitem")).toHaveCount(1);
