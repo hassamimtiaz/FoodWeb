@@ -145,6 +145,11 @@ Follow `docs/runbooks/register-deployment.md`, with your `<ref>` and `<region>`,
    | `WORKER_SECRET` | `openssl rand -hex 32`; also saved in Supabase Vault in step 9a |
 
    Mark the database URLs, keys and secrets as **Sensitive**.
+
+   The build runs through Turborepo, which hides any variable not listed under
+   `tasks.build.env` in `turbo.json`. Every variable above is listed there. A new variable
+   must be added to both Vercel and `turbo.json`, or the build fails with "Invalid or missing
+   environment variables".
 5. **Deploy.**
 
 **Check:** the deployment finishes. Opening the `*.vercel.app` address shows "not found";
