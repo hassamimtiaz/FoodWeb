@@ -19,6 +19,10 @@ export const phoneSchema = z
   .max(30, PHONE_MESSAGE)
   .refine((v) => v === "" || (/^\+?[0-9 ()-]+$/.test(v) && /^(?:\D*\d){6,15}\D*$/.test(v)), PHONE_MESSAGE);
 
+const WHATSAPP_MESSAGE = "Include the country code, like +92 300 1234567.";
+/** A WhatsApp number or "". WhatsApp links need the country code, so it must start with + (or 00). */
+export const whatsappSchema = phoneSchema.refine((v) => v === "" || /^(\+|00)/.test(v), WHATSAPP_MESSAGE);
+
 /** An email address or "" (not given), lowercased. */
 export const emailSchema = z
   .string()
@@ -29,7 +33,7 @@ export const emailSchema = z
 
 const schema = z.object({
   phone: phoneSchema,
-  whatsapp: phoneSchema,
+  whatsapp: whatsappSchema,
   email: emailSchema,
   // Line breaks are allowed in an address; other control characters are not.
   address: z

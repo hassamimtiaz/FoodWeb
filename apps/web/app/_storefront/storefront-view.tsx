@@ -5,7 +5,7 @@ import { themeTokens, type Theme } from "@repo/core/branding-theme";
 import { WEEKDAYS, WEEKDAY_NAMES, addDays, localTime, openState } from "@repo/core/hours";
 import { formatMoney } from "@repo/core/money";
 import {
-  BagIcon, ChatIcon, ClockIcon, MailIcon, MapPinIcon, PhoneIcon, ScooterIcon, cn,
+  BagIcon, ClockIcon, MailIcon, MapPinIcon, PhoneIcon, ScooterIcon, WhatsAppIcon, cn,
 } from "@/components/ui";
 import { brandButton } from "./brand-button";
 import { CartBar, CartButton, CartPanel, LastOrderLink } from "./cart-panel";
@@ -117,7 +117,9 @@ const slotsText = (branch: PublicBranch, weekday: number) => {
 };
 
 const mapsUrl = (address: string) => `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(address)}`;
-const digits = (n: string) => n.replace(/\D/g, "");
+/** wa.me wants the international number as digits only: "+92 300…" or "0092 300…" -> "92300…". */
+const whatsappUrl = (n: string) => `https://wa.me/${n.replace(/\D/g, "").replace(/^00/, "")}`;
+const telUrl = (n: string) => `tel:${n.replace(/[^\d+]/g, "")}`;
 const external = { target: "_blank", rel: "noopener noreferrer" } as const;
 
 function fulfilmentChips(branches: PublicBranch[], currency: string): string[] {
@@ -136,7 +138,7 @@ function Hero({ storefront, logoUrl, coverUrl, status }: {
   storefront: Storefront; logoUrl?: string; coverUrl?: string; status: { short: string; open: boolean };
 }) {
   const { theme } = storefront;
-  const phone = storefront.contact.phone;
+  const { phone, whatsapp } = storefront.contact;
   return (
     <section aria-label={`About ${theme.brandName}`} className="relative isolate overflow-hidden bg-panel text-panel-fg">
       {coverUrl ? (
@@ -174,8 +176,13 @@ function Hero({ storefront, logoUrl, coverUrl, status }: {
         <div className="mt-7 flex flex-wrap gap-3">
           {storefront.menu.length > 0 && <a href="#menu" className={brandButton("primary", "px-6 py-3 text-base")}>See the menu</a>}
           {phone && (
-            <a href={`tel:${phone.replace(/[^\d+]/g, "")}`} className={brandButton("onPanel", "px-5 py-3 text-base")}>
-              <PhoneIcon /> Call us
+            <a href={telUrl(phone)} className={brandButton("onPanel", "px-5 py-3 text-base")}>
+              <PhoneIcon className="size-5" /> Call us
+            </a>
+          )}
+          {whatsapp && (
+            <a href={whatsappUrl(whatsapp)} {...external} className={brandButton("onPanel", "px-5 py-3 text-base")}>
+              <WhatsAppIcon className="size-5" /> WhatsApp
             </a>
           )}
         </div>
@@ -244,10 +251,10 @@ function BranchCard({ branch, status, storefront, now, showName }: {
 function contactLinks(storefront: Storefront) {
   const { phone, whatsapp, email } = storefront.contact;
   return [
-    phone && { href: `tel:${phone.replace(/[^\d+]/g, "")}`, label: phone, icon: PhoneIcon, external: false },
-    whatsapp && { href: `https://wa.me/${digits(whatsapp)}`, label: "WhatsApp", icon: ChatIcon, external: true },
-    email && { href: `mailto:${email}`, label: email, icon: MailIcon, external: false },
-  ].filter(Boolean) as { href: string; label: string; icon: typeof PhoneIcon; external: boolean }[];
+    phone && { href: telUrl(phone), title: "Call", value: phone, icon: PhoneIcon, external: false },
+    whatsapp && { href: whatsappUrl(whatsapp), title: "WhatsApp", value: whatsapp, icon: WhatsAppIcon, external: true },
+    email && { href: `mailto:${email}`, title: "Email", value: email, icon: MailIcon, external: false },
+  ].filter(Boolean) as { href: string; title: string; value: string; icon: typeof PhoneIcon; external: boolean }[];
 }
 
 function Footer({ storefront, logoUrl, now }: { storefront: Storefront; logoUrl?: string; now: Date }) {
@@ -274,7 +281,12 @@ function Footer({ storefront, logoUrl, now }: { storefront: Storefront; logoUrl?
         {(address || (branch && branch.hours.length > 0)) && (
           <div className="text-sm">
             <h2 className="mb-3 text-sm font-bold tracking-wider uppercase opacity-70">Visit us</h2>
-            {address && <p className="whitespace-pre-line">{address}</p>}
+            {address && (
+              <a href={mapsUrl(address)} {...external} className="group flex items-start gap-3">
+                <span className="grid size-9 shrink-0 place-items-center rounded-full bg-panel-fg/10"><MapPinIcon className="size-4" /></span>
+                <span className="pt-2 whitespace-pre-line underline-offset-4 group-hover:underline">{address}</span>
+              </a>
+            )}
             {branch && branch.hours.length > 0 && (
               <ul className="mt-3 space-y-0.5">
                 {WEEKDAYS.map((d) => (
@@ -289,11 +301,17 @@ function Footer({ storefront, logoUrl, now }: { storefront: Storefront; logoUrl?
         {links.length > 0 && (
           <div className="text-sm">
             <h2 className="mb-3 text-sm font-bold tracking-wider uppercase opacity-70">Contact</h2>
-            <ul className="space-y-2">
+            <ul className="space-y-3">
               {links.map((l) => (
                 <li key={l.href}>
-                  <a href={l.href} {...(l.external ? external : {})} className="inline-flex items-center gap-2 font-semibold underline-offset-4 hover:underline">
-                    <l.icon className="size-4" /> {l.label}
+                  <a href={l.href} {...(l.external ? external : {})} className="group flex items-center gap-3">
+                    <span className="grid size-9 shrink-0 place-items-center rounded-full bg-panel-fg/10 transition-colors group-hover:bg-panel-fg/20">
+                      <l.icon className="size-4" />
+                    </span>
+                    <span className="min-w-0">
+                      <span className="block text-xs opacity-70">{l.title}</span>
+                      <span className="block font-semibold break-all underline-offset-4 group-hover:underline">{l.value}</span>
+                    </span>
                   </a>
                 </li>
               ))}

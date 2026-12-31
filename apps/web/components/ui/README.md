@@ -88,7 +88,8 @@ category tabs, item sheet, cart panel and bar, footer). Use `brandButton()` from
 its alignment, padding and corners give way to ones passed in `className` (`cn` only joins
 classes, it doesn't resolve conflicts). `kind: "onPanel"` is for buttons on the dark brand bar.
 Corners follow the brand with `rounded-(--brand-radius)`. Storefront icons: `BagIcon`,
-`ClockIcon`, `MapPinIcon`, `PhoneIcon`, `ChatIcon`, `SearchIcon`, `MinusIcon`, `ScooterIcon`.
+`ClockIcon`, `MapPinIcon`, `PhoneIcon`, `ChatIcon`, `SearchIcon`, `MinusIcon`, `ScooterIcon`, and
+`WhatsAppIcon` (the filled WhatsApp glyph, still coloured by text colour).
 
 ### Image uploads with cropping
 

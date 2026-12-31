@@ -24,6 +24,7 @@ export function ContactForm({ tenantId, contact }: { tenantId: string; contact: 
           <Field label="Phone" name="phone" type="tel" autoComplete="off" placeholder="+92 300 1234567"
             value={phone} onChange={(e) => setPhone(e.target.value)} error={fields.phone} />
           <Field label="WhatsApp" name="whatsapp" type="tel" autoComplete="off" placeholder="+92 300 1234567"
+            hint="With the country code, so the storefront's WhatsApp button works."
             value={whatsapp} onChange={(e) => setWhatsapp(e.target.value)} error={fields.whatsapp} />
           <Field label="Email" name="email" type="email" autoComplete="off" className="sm:col-span-2"
             value={email} onChange={(e) => setEmail(e.target.value)} error={fields.email} />

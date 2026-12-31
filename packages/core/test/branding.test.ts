@@ -251,6 +251,13 @@ describe("contact details", () => {
     });
   });
 
+  it("needs the country code on a WhatsApp number, for the WhatsApp link", async () => {
+    expect(await fields(saveContactDetails(router, cafe, { phone: "", whatsapp: "0300 1234567", email: "", address: "" })))
+      .toEqual({ whatsapp: "Include the country code, like +92 300 1234567." });
+    expect(await saveContactDetails(router, cafe, { phone: "", whatsapp: "0092 300 1234567", email: "", address: "" }))
+      .toMatchObject({ whatsapp: "0092 300 1234567" });
+  });
+
   it("staff without branding.manage can't read or change them", async () => {
     await expect(getContactDetails(router, cashier)).rejects.toMatchObject({ code: "FORBIDDEN" });
     await expect(saveContactDetails(router, cashier, { phone: "", whatsapp: "", email: "", address: "" }))
