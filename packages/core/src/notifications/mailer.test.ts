@@ -58,7 +58,7 @@ describe("helpers", () => {
   it("recognises reserved domains only", () => {
     expect(isUndeliverableAddress("a@example.test")).toBe(true);
     expect(isUndeliverableAddress("a@test.com")).toBe(false);
-    expect(isUndeliverableAddress("a@mail.foodweb.shop")).toBe(false);
+    expect(isUndeliverableAddress("a@mail.foodweb.store")).toBe(false);
   });
 
   it("makes sender names safe for a From header", () => {

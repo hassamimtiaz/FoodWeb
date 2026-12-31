@@ -44,7 +44,8 @@ export function serverEnv() {
   if (!cached) {
     const parsed = schema.safeParse(process.env);
     if (!parsed.success) {
-      const names = parsed.error.issues.map((i) => i.path.join(".")).join(", ");
+      // Name and rule only, never the value: values can be secrets.
+      const names = parsed.error.issues.map((i) => `${i.path.join(".")} (${i.message})`).join(", ");
       throw new Error(`Invalid or missing environment variables: ${names}. See apps/web/.env.example.`);
     }
     const env = parsed.data;

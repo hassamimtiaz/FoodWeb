@@ -1,18 +1,18 @@
-# Deploy to production (Vercel + hosted Supabase, on foodweb.shop)
+# Deploy to production (Vercel + hosted Supabase, on foodweb.store)
 
 **Who:** the project owner, by hand. Claude never writes to the hosted database.
 **Domains for the pilot:**
 
 | Address | What it serves |
 |---|---|
-| `foodweb.shop` | Food Web's storefront |
-| `www.foodweb.shop` | Redirects to `foodweb.shop` |
-| `admin.foodweb.shop` | Restaurant admin |
-| `platform.foodweb.shop` | Platform console |
-| `mail.foodweb.shop` | Email sending (Resend, already verified) |
+| `foodweb.store` | Food Web's storefront |
+| `www.foodweb.store` | Redirects to `foodweb.store` |
+| `admin.foodweb.store` | Restaurant admin |
+| `platform.foodweb.store` | Platform console |
+| `mail.foodweb.store` | Email sending (Resend, already verified) |
 
 When the product gets its own domain, admin, platform and new businesses' subdomains move
-there, and `foodweb.shop` stays Food Web's storefront only.
+there, and `foodweb.store` stays Food Web's storefront only.
 
 Do the steps in order. Each one says how to check it worked. Placeholders: `<ref>` is the
 Supabase project ref, `<region>` its region (Project Settings → General).
@@ -96,12 +96,12 @@ Follow `docs/runbooks/register-deployment.md`, with your `<ref>` and `<region>`,
 
 1. **Media bucket and S3 keys:** `docs/runbooks/media-storage.md` steps 1–2 (private `media`
    bucket, 5 MB, JPEG/PNG/WebP; one S3 access key).
-2. **Resend:** `mail.foodweb.shop` is verified. Create a **separate production key**,
-   *Sending access*, limited to `mail.foodweb.shop` (`docs/runbooks/email-and-auth.md` step 2).
+2. **Resend:** `mail.foodweb.store` is verified. Create a **separate production key**,
+   *Sending access*, limited to `mail.foodweb.store` (`docs/runbooks/email-and-auth.md` step 2).
 3. **Supabase Auth:** `docs/runbooks/email-and-auth.md` step 4, with:
-   - Site URL `https://admin.foodweb.shop`
-   - Redirect URLs `https://admin.foodweb.shop/auth/confirm**` and `https://platform.foodweb.shop/auth/confirm**`
-   - SMTP through Resend, sender `no-reply@mail.foodweb.shop`
+   - Site URL `https://admin.foodweb.store`
+   - Redirect URLs `https://admin.foodweb.store/auth/confirm**` and `https://platform.foodweb.store/auth/confirm**`
+   - SMTP through Resend, sender `no-reply@mail.foodweb.store`
    - Templates: Confirm signup (`confirmation.html`), Reset password (`recovery.html`),
      Password changed notification (`password-changed.html`)
 4. **Keys for the app:** Dashboard → Project Settings → **API Keys**: copy the *publishable*
@@ -124,10 +124,10 @@ Follow `docs/runbooks/register-deployment.md`, with your `<ref>` and `<region>`,
    |---|---|
    | `APP_ENV` | `production` |
    | `PRODUCT_NAME` | the name to show in the admin, e.g. `Restaurant platform` |
-   | `PLATFORM_BASE_DOMAIN` | `foodweb.shop` |
-   | `ADMIN_HOST` | `admin.foodweb.shop` |
-   | `PLATFORM_HOST` | `platform.foodweb.shop` |
-   | `ADMIN_URL` | `https://admin.foodweb.shop` |
+   | `PLATFORM_BASE_DOMAIN` | `foodweb.store` |
+   | `ADMIN_HOST` | `admin.foodweb.store` |
+   | `PLATFORM_HOST` | `platform.foodweb.store` |
+   | `ADMIN_URL` | `https://admin.foodweb.store` |
    | `NEXT_PUBLIC_SUPABASE_URL` | `https://<ref>.supabase.co` |
    | `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | `sb_publishable_…` (step 6.4) |
    | `AUTH_EXPECTED_ISSUER` | `https://<ref>.supabase.co/auth/v1` |
@@ -136,7 +136,7 @@ Follow `docs/runbooks/register-deployment.md`, with your `<ref>` and `<region>`,
    | `APP_DATABASE_URL` | step 4 |
    | `APP_DEPLOYMENT_ID` | step 5 |
    | `RESEND_API_KEY` | production key (step 6.2) |
-   | `EMAIL_FROM` | `Food Web <no-reply@mail.foodweb.shop>` |
+   | `EMAIL_FROM` | `Food Web <no-reply@mail.foodweb.store>` |
    | `STORAGE_S3_ENDPOINT` | from Storage → S3 Configuration (`https://<ref>.supabase.co/storage/v1/s3`) |
    | `STORAGE_S3_REGION` | the region shown there |
    | `STORAGE_S3_ACCESS_KEY_ID` | step 6.1 |
@@ -157,32 +157,32 @@ that's expected, because the app only answers on its own domains.
 
 ## 8. Domains and DNS
 
-1. Vercel → Project → **Settings → Domains** → add `foodweb.shop`, `www.foodweb.shop`,
-   `admin.foodweb.shop` and `platform.foodweb.shop`. Edit `www.foodweb.shop` → **Redirect
-   to** `foodweb.shop` (permanent).
-2. At the DNS provider for `foodweb.shop`, add the records Vercel shows for each:
-   - `foodweb.shop`: an **A** record to Vercel's IP
+1. Vercel → Project → **Settings → Domains** → add `foodweb.store`, `www.foodweb.store`,
+   `admin.foodweb.store` and `platform.foodweb.store`. Edit `www.foodweb.store` → **Redirect
+   to** `foodweb.store` (permanent).
+2. At the DNS provider for `foodweb.store`, add the records Vercel shows for each:
+   - `foodweb.store`: an **A** record to Vercel's IP
    - `www`, `admin`, `platform`: **CNAME** records to the project's CNAME target
    Keep the nameservers where they are. Don't touch the Resend records under
-   `mail.foodweb.shop`. No wildcard is needed for the pilot.
+   `mail.foodweb.store`. No wildcard is needed for the pilot.
 3. Wait until Vercel shows every domain **Valid Configuration** with a certificate.
 
-**Check:** `https://admin.foodweb.shop/login` and `https://platform.foodweb.shop/login`
-show the sign-in pages. `https://foodweb.shop` shows "not found" until step 10.
+**Check:** `https://admin.foodweb.store/login` and `https://platform.foodweb.store/login`
+show the sign-in pages. `https://foodweb.store` shows "not found" until step 10.
 
 ## 9. First platform owner
 
 Follow `docs/runbooks/platform-owner.md`, with the issuer
-`https://<ref>.supabase.co/auth/v1`. Then sign in at `https://platform.foodweb.shop`.
+`https://<ref>.supabase.co/auth/v1`. Then sign in at `https://platform.foodweb.store`.
 
 ## 9a. Schedule the order-email safety net (Supabase Cron)
 
 New-order emails go out straight away. This run, every 2 minutes, retries emails that failed
 and sends any that were missed (see `docs/runbooks/order-notifications.md`). Do it once
-`https://admin.foodweb.shop/login` works.
+`https://admin.foodweb.store/login` works.
 
 1. Supabase Dashboard → **Integrations → Vault** → *Add new secret*, twice:
-   - name `outbox_worker_url`, value `https://admin.foodweb.shop/internal/outbox`
+   - name `outbox_worker_url`, value `https://admin.foodweb.store/internal/outbox`
    - name `outbox_worker_secret`, value: the same as Vercel's `WORKER_SECRET`
 2. SQL Editor → paste and run `supabase/ops/20261231_outbox_schedule.sql`. It turns on
    `pg_cron` and `pg_net`, refuses to continue if a secret is missing, and schedules two
@@ -200,14 +200,14 @@ two secrets don't match; fix the Vault value (no rescheduling needed).
 ## 10. Set up Food Web
 
 1. **Platform console → New business:** name `Food Web`, address `foodweb`, currency PKR,
-   time zone Asia/Karachi. It gets the automatic address `foodweb.foodweb.shop`.
-2. **Invite the owner** from the business page; the email comes from `mail.foodweb.shop`.
+   time zone Asia/Karachi. It gets the automatic address `foodweb.foodweb.store`.
+2. **Invite the owner** from the business page; the email comes from `mail.foodweb.store`.
    Open it, create the account, confirm the email, accept.
-3. **In the admin (`admin.foodweb.shop`):** branding and logo, contact details, the branch
+3. **In the admin (`admin.foodweb.store`):** branding and logo, contact details, the branch
    address, hours and order methods, the menu with photos, and alert addresses on Settings →
    Notifications. Your local data doesn't move to production; enter the real data here.
-4. **Make `foodweb.shop` the storefront address.** The custom-domain screens (DOM-002)
-   aren't built yet, so attach it in the SQL Editor, only after step 8 shows `foodweb.shop`
+4. **Make `foodweb.store` the storefront address.** The custom-domain screens (DOM-002)
+   aren't built yet, so attach it in the SQL Editor, only after step 8 shows `foodweb.store`
    valid:
 
    ```sql
@@ -215,17 +215,17 @@ two secrets don't match; fix the Vault value (no rescheduling needed).
    update platform.tenant_domains set is_primary = false
     where tenant_id = (select id from platform.tenants where slug = 'foodweb');
    insert into platform.tenant_domains (tenant_id, hostname, type, status, tls_ready, is_primary, verified_at)
-   select id, 'foodweb.shop', 'custom', 'active', true, true, now() from platform.tenants where slug = 'foodweb';
+   select id, 'foodweb.store', 'custom', 'active', true, true, now() from platform.tenants where slug = 'foodweb';
    update platform.tenants set routing_revision = routing_revision + 1 where slug = 'foodweb';
    commit;
    ```
 
-   Links in the admin, emails and the publish page now use `foodweb.shop`.
+   Links in the admin, emails and the publish page now use `foodweb.store`.
 5. **Get ready to open → Publish storefront** (as the owner).
 
 ## 11. Check everything
 
-- [ ] `https://foodweb.shop` shows the branded menu; `www` redirects to it
+- [ ] `https://foodweb.store` shows the branded menu; `www` redirects to it
 - [ ] Place a test order with your own email: the confirmation and the staff alert both arrive
 - [ ] Accept and complete it in the admin; tracking updates; record the cash; print the receipt
 - [ ] Upload an item photo: it shows on the storefront

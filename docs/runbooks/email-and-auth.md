@@ -10,17 +10,17 @@ and local Supabase doesn't ask for email confirmation.
 ## 1. Resend: sending domain
 
 Use a subdomain, so the main domain's email reputation is never affected. For the pilot:
-`mail.foodweb.shop`. When the product has its own domain, repeat this with that domain and
+`mail.foodweb.store`. When the product has its own domain, repeat this with that domain and
 change `EMAIL_FROM`; nothing else changes.
 
-1. Resend → **Domains** → **Add domain** → `mail.foodweb.shop`.
+1. Resend → **Domains** → **Add domain** → `mail.foodweb.store`.
 2. Add the DNS records Resend shows (SPF/MX on `send.mail…`, DKIM, optional DMARC) at the
    domain's DNS provider. Wait until Resend shows **Verified**.
 
 ## 2. Resend: API keys
 
 1. Resend → **API Keys** → **Create API key**. Permission: **Sending access**, domain:
-   `mail.foodweb.shop`. Make one key for production and a separate one for local testing.
+   `mail.foodweb.store`. Make one key for production and a separate one for local testing.
 2. Never paste a key into chat, code or a committed file. Put it only in the environment.
 
 ## 3. App environment (production host)
@@ -28,7 +28,7 @@ change `EMAIL_FROM`; nothing else changes.
 ```
 ADMIN_URL=https://admin.<platform domain>     # origin of ADMIN_HOST, https
 RESEND_API_KEY=re_...                          # production key
-EMAIL_FROM=Food Web <no-reply@mail.foodweb.shop>
+EMAIL_FROM=Food Web <no-reply@mail.foodweb.store>
 ```
 
 The app refuses to start outside development without these. Locally, add the local key and
@@ -47,7 +47,7 @@ addresses ending in `.test` are never sent).
 3. **Authentication → Emails → SMTP Settings:** enable custom SMTP with Resend, so
    confirmation emails aren't limited by Supabase's test sender:
    host `smtp.resend.com`, port `465`, username `resend`, password = a Resend **sending** key,
-   sender `no-reply@mail.foodweb.shop`, sender name of your choice.
+   sender `no-reply@mail.foodweb.store`, sender name of your choice.
 4. **Authentication → Emails → Templates → Reset password:** subject `Reset your password`;
    paste the body of `supabase/templates/recovery.html` (it links back to our own
    `/auth/confirm` with a one-time `token_hash`, so the link works on any device). The default
