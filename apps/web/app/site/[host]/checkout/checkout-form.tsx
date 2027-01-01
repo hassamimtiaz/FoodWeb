@@ -3,29 +3,49 @@
 import { useEffect, useMemo, useRef, useState, useTransition, type CSSProperties, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import type { OrderingState, Quote } from "@repo/core";
+import type { OrderingState, PublicItem, Quote } from "@repo/core";
 import { formatMoney } from "@repo/core/money";
 import { BagIcon, CheckIcon, ScooterIcon, cn } from "@/components/ui";
 import { brandButton } from "../../../_storefront/brand-button";
-import { clearCart, rememberOrder, removeLine, setQuantity, useCart } from "../../../_storefront/cart";
+import {
+  clearCart, rememberOrder, removeLine, setPreferences, setQuantity, useCart, usePreferences, type Fulfillment,
+} from "../../../_storefront/cart";
+import { Suggestions } from "../../../_storefront/suggestions";
 import { placeOrderAction, quoteAction } from "../actions";
 
 const corner: CSSProperties = { borderRadius: "var(--brand-radius)" };
 const card = "rounded-[calc(var(--brand-radius)+4px)] border border-line bg-surface p-5 shadow-sm sm:p-6";
 
 export type CheckoutBranch = { id: string; name: string; address: string | null; pickupEnabled: boolean; deliveryEnabled: boolean };
-type Fulfillment = "pickup" | "delivery";
 type Details = { name: string; phone: string; email: string; address: string; note: string };
 
 const newKey = () => crypto.randomUUID().replaceAll("-", "");
 
 /** Guest checkout: the cart priced by the server, pickup or delivery, contact details, Place order. */
-export function CheckoutForm({ branches, currency, maxQuantity }: { branches: CheckoutBranch[]; currency: string; maxQuantity: number }) {
+export function CheckoutForm({ branches, currency, maxQuantity, suggestions }: {
+  branches: CheckoutBranch[];
+  currency: string;
+  maxQuantity: number;
+  /** "Complete your order" items (ADR-025), or null for none. */
+  suggestions: { title: string; items: PublicItem[]; images: Record<string, string> } | null;
+}) {
   const router = useRouter();
   const cart = useCart();
-  const [branchId, setBranchId] = useState(branches[0]?.id ?? "");
+  // Start from what the customer chose on the storefront (or last time), until they change it here.
+  const prefs = usePreferences();
+  const [pickedBranch, setPickedBranch] = useState<string | null>(null);
+  const branchId = pickedBranch ?? (branches.some((b) => b.id === prefs.branchId) ? prefs.branchId : null) ?? branches[0]?.id ?? "";
   const branch = branches.find((b) => b.id === branchId) ?? branches[0];
-  const [chosenMethod, setMethod] = useState<Fulfillment | null>(null);
+  const [pickedMethod, setPickedMethod] = useState<Fulfillment | null>(null);
+  const chosenMethod = pickedMethod ?? prefs.method;
+  const setBranchId = (id: string) => {
+    setPickedBranch(id);
+    setPreferences({ branchId: id });
+  };
+  const setMethod = (m: Fulfillment) => {
+    setPickedMethod(m);
+    setPreferences({ method: m });
+  };
   const fulfillment: Fulfillment = chosenMethod && branch?.[chosenMethod === "pickup" ? "pickupEnabled" : "deliveryEnabled"]
     ? chosenMethod : branch?.pickupEnabled ? "pickup" : "delivery";
   const [details, setDetails] = useState<Details>({ name: "", phone: "", email: "", address: "", note: "" });
@@ -108,7 +128,10 @@ export function CheckoutForm({ branches, currency, maxQuantity }: { branches: Ch
       }
       if (r.placed) {
         setPlaced(true);
-        rememberOrder({ token: r.placed.trackingToken, orderNumber: r.placed.orderNumber, placedAt: new Date().toISOString() });
+        rememberOrder({
+          token: r.placed.trackingToken, orderNumber: r.placed.orderNumber, placedAt: new Date().toISOString(),
+          lines: cart.lines.map(({ itemId, variantId, optionIds, quantity }) => ({ itemId, variantId, optionIds, quantity })),
+        });
         clearCart();
         router.push(`/order#${r.placed.trackingToken}`);
         return;
@@ -169,6 +192,14 @@ export function CheckoutForm({ branches, currency, maxQuantity }: { branches: Ch
               );
             })}
           </ul>
+          {suggestions && (
+            <Suggestions
+              {...suggestions}
+              currency={currency}
+              maxQuantity={maxQuantity}
+              className="-mx-5 -mb-5 mt-5 border-t border-line px-5 py-4 sm:-mx-6 sm:-mb-6 sm:px-6"
+            />
+          )}
         </section>
 
         <section aria-labelledby="how-heading" className={cn(card, "space-y-4")}>

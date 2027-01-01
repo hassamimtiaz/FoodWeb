@@ -170,3 +170,37 @@ export const BoxIcon = (p: IconProps) => (
 export const DownloadIcon = (p: IconProps) => (
   <Icon {...p}><path d="M12 4v11M7.5 10.5 12 15l4.5-4.5M5 19.5h14" /></Icon>
 );
+
+// Storefront badges (ADR-025).
+export const FlameIcon = (p: IconProps) => (
+  <Icon {...p}><path d="M12 21c3.6 0 6-2.5 6-5.8 0-3.6-2.6-5.6-3.6-8.7-.3 2-1.3 3.3-2.6 3.9.2-2.9-1-5.6-3.3-7.4.2 3.3-2.5 5.2-2.5 9.4C6 18.5 8.4 21 12 21Z" /></Icon>
+);
+export const LeafIcon = (p: IconProps) => (
+  <Icon {...p}><path d="M5 19c0-8 5-13 14-14 0 9-5 14-13 14" /><path d="M5 19c3-4 6-6.5 9.5-8.5" /></Icon>
+);
+export const SparkleIcon = (p: IconProps) => (
+  <Icon {...p}><path d="M12 3.5 13.9 10 20.5 12l-6.6 2-1.9 6.5-1.9-6.5L3.5 12l6.6-2Z" /></Icon>
+);
+export const StarIcon = (p: IconProps) => (
+  <Icon {...p}><path d="m12 3.8 2.5 5.1 5.6.8-4 4 1 5.6-5.1-2.7-5 2.7 1-5.6-4.1-4 5.6-.8Z" /></Icon>
+);
+export const TagIcon = (p: IconProps) => (
+  <Icon {...p}><path d="M3.5 12.2V4.5a1 1 0 0 1 1-1h7.7l8.3 8.3a1.5 1.5 0 0 1 0 2.1l-6.3 6.3a1.5 1.5 0 0 1-2.1 0Z" /><circle cx="8" cy="8" r="1.3" /></Icon>
+);
+export const ArrowRightIcon = (p: IconProps) => (
+  <Icon {...p}><path d="M5 12h14M13 6l6 6-6 6" /></Icon>
+);
+export const RotateIcon = (p: IconProps) => (
+  <Icon {...p}><path d="M4 12a8 8 0 1 0 2.4-5.7" /><path d="M4 4v4.5h4.5" /></Icon>
+);
+
+// Social networks, drawn as simple outlines in the same stroke style.
+export const InstagramIcon = (p: IconProps) => (
+  <Icon {...p}><rect x="3.5" y="3.5" width="17" height="17" rx="5" /><circle cx="12" cy="12" r="4" /><circle cx="17.2" cy="6.8" r=".6" fill="currentColor" /></Icon>
+);
+export const FacebookIcon = (p: IconProps) => (
+  <Icon {...p}><path d="M14.5 21v-7.5h2.7l.4-3.2h-3.1V8.4c0-.9.3-1.6 1.6-1.6h1.6V4a21 21 0 0 0-2.4-.1c-2.4 0-4 1.4-4 4.1v2.3H8.6v3.2h2.7V21" /></Icon>
+);
+export const TikTokIcon = (p: IconProps) => (
+  <Icon {...p}><path d="M13.5 3.5v11.8a3.2 3.2 0 1 1-3.2-3.2" /><path d="M13.5 3.5c.4 2.5 2.2 4.3 4.8 4.6" /></Icon>
+);

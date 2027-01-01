@@ -2,10 +2,11 @@
 
 import { useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
 import type { PublicItem } from "@repo/core";
-import { describeSelectionRule } from "@repo/core/menu-rules";
+import { describeSelectionRule, quickAddable } from "@repo/core/menu-rules";
 import { formatMoney } from "@repo/core/money";
 import { MinusIcon, PlusIcon, XIcon, cn } from "@/components/ui";
-import { addToCart } from "./cart";
+import { ItemBadges } from "./badges";
+import { addToCart, lineKey, removeLine, setQuantity, useCart } from "./cart";
 import { brandButton } from "./brand-button";
 
 const noSubscribe = () => () => {};
@@ -13,9 +14,10 @@ const noSubscribe = () => () => {};
 export const useHydrated = () => useSyncExternalStore(noSubscribe, () => true, () => false);
 
 /**
- * The round "+" on an item card, placed by `className`. Rendered straight inside the card
- * (which is `relative`), it also lays a hidden button over the whole card, so tapping
- * anywhere on the card opens the item; keyboard and screen-reader users get the "+" alone.
+ * The Add control on an item card, plus a hidden button over the whole card (the card must be
+ * `relative`), so tapping anywhere on the card opens the item; keyboard and screen-reader
+ * users get the Add button alone. Items with nothing to choose go straight into the cart
+ * (quickAddable) and the button becomes a − 1 + stepper; others open the item sheet.
  */
 export function AddToCart({ item, currency, imageUrl, maxQuantity, closedText, className }: {
   item: PublicItem;
@@ -28,22 +30,43 @@ export function AddToCart({ item, currency, imageUrl, maxQuantity, closedText, c
 }) {
   const [open, setOpen] = useState(false);
   const ready = useHydrated();
+  const cart = useCart();
+  const quick = quickAddable(item) && !closedText;
+  const key = lineKey(item.id, null, []);
+  const inCart = quick ? (cart.lines.find((l) => l.key === key)?.quantity ?? 0) : 0;
+  const addPlain = () =>
+    addToCart({ itemId: item.id, variantId: null, optionIds: [], quantity: 1, name: item.name, detail: "", unitPriceMinor: item.priceMinor }, maxQuantity);
+
   return (
     <>
       <button type="button" tabIndex={-1} aria-hidden="true" disabled={!ready} onClick={() => setOpen(true)} className="absolute inset-0 cursor-pointer rounded-[inherit]" />
-      <button
-        type="button"
-        onClick={() => setOpen(true)}
-        aria-label={`Add ${item.name}`}
-        disabled={!ready}
-        className={cn(
-          "absolute z-10 grid size-9 place-items-center rounded-full bg-accent text-accent-fg shadow-md ring-4 ring-surface transition",
-          "group-hover:scale-110 hover:bg-accent-hover focus-visible:outline-none focus-visible:ring-accent/40 disabled:opacity-60",
-          className,
-        )}
-      >
-        <PlusIcon className="size-5" />
-      </button>
+      {inCart > 0 ? (
+        <div role="group" aria-label={`${item.name} in your cart`} className={cn("relative z-10 flex items-center gap-1 rounded-full bg-accent p-1 text-accent-fg shadow-sm", className)}>
+          <button type="button" aria-label={inCart > 1 ? `One less ${item.name}` : `Remove ${item.name}`} onClick={() => (inCart > 1 ? setQuantity(key, inCart - 1) : removeLine(key))}
+            className="grid size-8 place-items-center rounded-full hover:bg-accent-fg/15">
+            <MinusIcon className="size-4" />
+          </button>
+          <span className="w-6 text-center text-sm font-bold tabular-nums" aria-live="polite">{inCart}</span>
+          <button type="button" aria-label={`One more ${item.name}`} disabled={inCart >= maxQuantity} onClick={() => setQuantity(key, inCart + 1)}
+            className="grid size-8 place-items-center rounded-full hover:bg-accent-fg/15 disabled:opacity-40">
+            <PlusIcon className="size-4" />
+          </button>
+        </div>
+      ) : (
+        <button
+          type="button"
+          onClick={() => (quick ? addPlain() : setOpen(true))}
+          aria-label={`Add ${item.name}`}
+          disabled={!ready}
+          className={cn(
+            "relative z-10 inline-flex h-10 items-center gap-1.5 rounded-full bg-accent pr-4 pl-3 text-sm font-bold text-accent-fg shadow-sm transition",
+            "hover:bg-accent-hover focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-accent/30 disabled:opacity-60",
+            className,
+          )}
+        >
+          <PlusIcon className="size-4" /> Add
+        </button>
+      )}
       {open && (
         <ItemSheet item={item} currency={currency} imageUrl={imageUrl} maxQuantity={maxQuantity} closedText={closedText} onClose={() => setOpen(false)} />
       )}
@@ -131,6 +154,7 @@ function ItemSheet({ item, currency, imageUrl, maxQuantity, closedText, onClose 
 
           <div className="space-y-6 px-5 pt-4 pb-6">
             <div>
+              {item.badges.length > 0 && <ItemBadges badges={item.badges} className="mb-2" />}
               <h2 id={titleId} className="pr-10 text-2xl font-bold tracking-tight">{item.name}</h2>
               <p className="mt-1 text-lg font-semibold tabular-nums">{formatMoney(size ? size.priceMinor : item.priceMinor, currency)}</p>
               {item.description && <p className="mt-2 text-sm leading-relaxed opacity-80">{item.description}</p>}

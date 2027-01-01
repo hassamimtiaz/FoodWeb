@@ -46,6 +46,10 @@ delete from app.modifier_options where tenant_id in (select id from test_tenants
 delete from app.modifier_groups where tenant_id in (select id from test_tenants);
 delete from app.item_variants where tenant_id in (select id from test_tenants);
 delete from app.menu_items where tenant_id in (select id from test_tenants);
+-- Storefront links (ADR-025) point at categories and images; clear them before those go.
+update app.business_settings set announcement_category_id = null, suggestion_category_id = null
+ where tenant_id in (select id from test_tenants);
+update app.categories set image_asset_id = null where tenant_id in (select id from test_tenants);
 delete from app.branding where tenant_id in (select id from test_tenants);
 delete from app.media_assets where tenant_id in (select id from test_tenants);
 delete from app.categories where tenant_id in (select id from test_tenants);

@@ -5,10 +5,11 @@ import { flushSync } from "react-dom";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import type { AdminMenuEntry, CategoryOption } from "@repo/core";
+import { BADGES, BADGE_LABELS, MAX_BADGES, type Badge } from "@repo/core/menu-rules";
 import { formatMoney, minorToInput, parseMoney, parseMoneyDelta } from "@repo/core/money";
 import {
   Alert, ArchiveIcon, Button, Card, CardHeader, CheckboxField, ChevronDownIcon, ChevronUpIcon, Dialog, Field, PlusIcon,
-  SelectField, SpinnerIcon, TextAreaField, XIcon, buttonStyles,
+  SelectField, SpinnerIcon, TextAreaField, XIcon, buttonStyles, cn,
 } from "@/components/ui";
 import { archiveItemAction, saveItemAction, type ItemFormState } from "../actions";
 import { PhotoField, type PhotoValue } from "./photo-field";
@@ -50,6 +51,8 @@ export function ItemForm({ tenantId, item, photo, categories, groups, defaultCat
   const [basePrice, setBasePrice] = useState(item ? minorToInput(item.basePriceMinor) : "");
   const [published, setPublished] = useState(item?.published ?? true);
   const [available, setAvailable] = useState(item?.available ?? true);
+  const [featured, setFeatured] = useState(item?.featured ?? false);
+  const [badges, setBadges] = useState<Badge[]>(item?.badges ?? []);
   const [sizes, setSizes] = useState<SizeRow[]>(() =>
     (item?.variants ?? []).map((v) => ({
       key: v.id, id: v.id, name: v.name, price: minorToInput(v.priceDeltaMinor), enabled: v.enabled,
@@ -255,6 +258,45 @@ export function ItemForm({ tenantId, item, photo, categories, groups, defaultCat
             label="Available to order" name="available" checked={available} onChange={(e) => setAvailable(e.target.checked)}
             hint="Untick when it's sold out. It stays on the menu, marked as unavailable."
           />
+        </div>
+      </Card>
+
+      <Card>
+        <CardHeader title="On the storefront" description="How this item stands out to customers." />
+        <div className="space-y-5 p-5">
+          <CheckboxField
+            label="Featured" name="featured" checked={featured} onChange={(e) => setFeatured(e.target.checked)}
+            hint="Shown in Best sellers at the top of your storefront."
+          />
+          <fieldset aria-describedby="badges-hint">
+            <legend className="text-sm font-medium text-ink">Badges</legend>
+            <p id="badges-hint" className="mt-0.5 text-sm text-ink-muted">
+              Up to {MAX_BADGES}. Items with the Deal badge also show in Deals.
+            </p>
+            <div className="mt-3 flex flex-wrap gap-2">
+              {BADGES.map((b) => {
+                const on = badges.includes(b);
+                const full = !on && badges.length >= MAX_BADGES;
+                return (
+                  <label
+                    key={b}
+                    className={cn(
+                      "inline-flex cursor-pointer items-center gap-2 rounded-full border px-3 py-1.5 text-sm font-medium transition-colors",
+                      on ? "border-accent bg-accent-soft text-accent-soft-fg" : "border-line hover:bg-hover",
+                      full && "cursor-not-allowed opacity-50",
+                    )}
+                  >
+                    <input
+                      type="checkbox" name="badges" value={b} checked={on} disabled={full} className="size-4 accent-accent"
+                      onChange={() => setBadges((list) => (on ? list.filter((x) => x !== b) : [...list, b]))}
+                    />
+                    {BADGE_LABELS[b]}
+                  </label>
+                );
+              })}
+            </div>
+            {errors.badges && <p role="alert" className="mt-2 text-sm font-medium text-danger">{errors.badges}</p>}
+          </fieldset>
         </div>
       </Card>
 

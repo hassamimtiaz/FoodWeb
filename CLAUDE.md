@@ -6,7 +6,7 @@ The product name will change: never hardcode a brand in code; brands come from t
 ## Source of truth
 
 1. `docs/architecture/Restaurant-SaaS-Technical-Specification.md` (the spec)
-2. `docs/adr/`: decisions that add to or change the spec. ADR-015 to ADR-024 matter most today:
+2. `docs/adr/`: decisions that add to or change the spec. ADR-015 to ADR-025 matter most today:
    - **ADR-015:** no NestJS yet. Next.js server code is the backend, but all business logic
      and SQL live in `packages/core` (no Next.js imports there), so NestJS can wrap it later.
    - **ADR-016:** one migration folder; each migration touches one plane, named
@@ -32,6 +32,11 @@ The product name will change: never hardcode a brand in code; brands come from t
      of `PLATFORM_BASE_DOMAIN`) when creating a business and can change it later
      (`platform/domains.ts`); active at once, no ownership check; old addresses are switched
      off, never deleted. Restaurant-requested domains with a TXT check (DOM-002) come later.
+   - **ADR-025:** storefront merchandising: `featured` and `badges` (fixed list, at most two)
+     on menu items, category photos, and on `business_settings` an offer bar, a cart
+     suggestion category, section switches and social links (Settings -> Storefront,
+     `storefront/settings.ts`). One-tap add, pickup/delivery up front and "Order again" are
+     browser-only (`@repo/core/storefront-rules`); checkout still prices on the server.
 
 Never change the data model or a security rule silently. If the spec doesn't fit, write an ADR.
 
@@ -82,7 +87,11 @@ up to 92 days, no export yet) and the remaining M4 browser checks (duplicate che
 flow). After M4: storefront redesign (hero with an optional cover photo kept as a draft and
 published with the branding, `app.branding.*_cover_asset_id`; menu search and category tabs; item
 sheet; cart panel; closed restaurants can be browsed but not added to; tab icon and link previews
-from the logo and cover) and cropping before upload for item photos, logos and cover photos, and forgot password on
+from the logo and cover) and cropping before upload for item photos, logos and cover photos, and the
+fast-food style storefront (ADR-025, slice 1: offer bar, info strip with pickup/delivery and an
+"Hours & locations" dialog, category tiles, Best sellers and Deals shelves, bigger cards with badges,
+one-tap add with a stepper, "Order again", cart suggestions, social links; slice 2, the promo banner
+carousel, comes next), and forgot password on
 both staff hosts (Supabase Auth emails a one-time link back to that host's `/auth/confirm`,
 which opens `/reset-password` with a 15-minute reset cookie; templates in `supabase/templates/`,
 production steps in `docs/runbooks/email-and-auth.md`; local emails land in Mailpit at

@@ -12,6 +12,9 @@ export function ContactForm({ tenantId, contact }: { tenantId: string; contact: 
   const [whatsapp, setWhatsapp] = useState(contact.whatsapp ?? "");
   const [email, setEmail] = useState(contact.email ?? "");
   const [address, setAddress] = useState(contact.address ?? "");
+  const [instagram, setInstagram] = useState(contact.instagram ?? "");
+  const [facebook, setFacebook] = useState(contact.facebook ?? "");
+  const [tiktok, setTiktok] = useState(contact.tiktok ?? "");
   const fields = state.fields ?? {};
 
   return (
@@ -30,6 +33,17 @@ export function ContactForm({ tenantId, contact }: { tenantId: string; contact: 
             value={email} onChange={(e) => setEmail(e.target.value)} error={fields.email} />
           <TextAreaField label="Address" name="address" maxLength={300} className="sm:col-span-2"
             value={address} onChange={(e) => setAddress(e.target.value)} error={fields.address} />
+        </div>
+      </Card>
+      <Card>
+        <CardHeader title="Social media" description="Links to your pages, shown at the bottom of your storefront." />
+        <div className="grid gap-5 p-5">
+          <Field label="Instagram" name="instagram" type="url" autoComplete="off" placeholder="https://instagram.com/yourname"
+            value={instagram} onChange={(e) => setInstagram(e.target.value)} error={fields.instagram} />
+          <Field label="Facebook" name="facebook" type="url" autoComplete="off" placeholder="https://facebook.com/yourpage"
+            value={facebook} onChange={(e) => setFacebook(e.target.value)} error={fields.facebook} />
+          <Field label="TikTok" name="tiktok" type="url" autoComplete="off" placeholder="https://tiktok.com/@yourname"
+            value={tiktok} onChange={(e) => setTiktok(e.target.value)} error={fields.tiktok} />
         </div>
       </Card>
       <Button type="submit" disabled={pending}>{pending && <SpinnerIcon />} Save contact details</Button>

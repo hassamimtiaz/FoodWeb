@@ -236,7 +236,10 @@ describe("contact details", () => {
     const saved = await saveContactDetails(router, cafe, {
       phone: " +92 300 1234567 ", whatsapp: "", email: "Orders@Cafe.Example.test", address: "1 Fake Street\r\nTest Town",
     });
-    expect(saved).toEqual({ phone: "+92 300 1234567", whatsapp: null, email: "orders@cafe.example.test", address: "1 Fake Street\nTest Town" });
+    expect(saved).toEqual({
+      phone: "+92 300 1234567", whatsapp: null, email: "orders@cafe.example.test", address: "1 Fake Street\nTest Town",
+      instagram: null, facebook: null, tiktok: null,
+    });
     expect(await getContactDetails(router, cafe)).toEqual(saved);
   });
 

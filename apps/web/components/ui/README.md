@@ -82,13 +82,17 @@ without changes. `themeTokens()` in `@repo/core/branding-theme` builds those tok
 validated theme; the branding preview in Settings already uses it. Brand colours arrive as
 data, never as literals in code, so the colour lint still applies.
 
-The storefront's own pieces live in `app/_storefront/` (header, hero, menu with search and
-category tabs, item sheet, cart panel and bar, footer). Use `brandButton()` from
+The storefront's own pieces live in `app/_storefront/` (offer bar, header, hero, info strip with
+the pickup/delivery switch and hours dialog, category tiles, shelves, menu with search and
+category tabs, item cards with badges and one-tap add, item sheet, "Order again", cart panel
+with suggestions, cart bar, footer). Use `brandButton()` from
 `app/_storefront/brand-button.ts` for storefront buttons: it uses the brand tokens only, and
 its alignment, padding and corners give way to ones passed in `className` (`cn` only joins
 classes, it doesn't resolve conflicts). `kind: "onPanel"` is for buttons on the dark brand bar.
 Corners follow the brand with `rounded-(--brand-radius)`. Storefront icons: `BagIcon`,
-`ClockIcon`, `MapPinIcon`, `PhoneIcon`, `ChatIcon`, `SearchIcon`, `MinusIcon`, `ScooterIcon`, and
+`ClockIcon`, `MapPinIcon`, `PhoneIcon`, `ChatIcon`, `SearchIcon`, `MinusIcon`, `ScooterIcon`,
+`ArrowRightIcon`, `RotateIcon`, the badge icons `SparkleIcon`, `StarIcon`, `FlameIcon`, `TagIcon`,
+`LeafIcon`, the outline social icons `InstagramIcon`, `FacebookIcon`, `TikTokIcon`, and
 `WhatsAppIcon` (the filled WhatsApp glyph, still coloured by text colour).
 
 ### Image uploads with cropping

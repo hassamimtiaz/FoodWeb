@@ -1,13 +1,21 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { MAX_QUANTITY_PER_LINE } from "@repo/core";
+import { MAX_QUANTITY_PER_LINE, type Storefront } from "@repo/core";
 import { ArrowLeftIcon } from "@/components/ui";
 import { BrandFrame, BrandHeader } from "../../../_storefront/storefront-view";
 import { loadSite } from "../load";
 import { CheckoutForm } from "./checkout-form";
 
 export const dynamic = "force-dynamic";
+
+/** The owner's cart suggestion category (ADR-025), with image links, or null. */
+function suggestionsFor(storefront: Storefront) {
+  const category = storefront.menu.find((c) => c.id === storefront.merchandising.suggestionCategoryId);
+  if (!category) return null;
+  const images = Object.fromEntries(category.items.flatMap((i) => (i.imageAssetId ? [[i.imageAssetId, `/media/${i.imageAssetId}`]] : [])));
+  return { title: category.name, items: category.items, images };
+}
 
 // Never indexed; no referrer leaves this page (spec 13.3). proxy.ts also sends no-store.
 export async function generateMetadata({ params }: PageProps<"/site/[host]/checkout">): Promise<Metadata> {
@@ -33,6 +41,7 @@ export default async function CheckoutPage({ params }: PageProps<"/site/[host]/c
             currency={storefront.currency}
             maxQuantity={MAX_QUANTITY_PER_LINE}
             branches={storefront.branches.map((b) => ({ id: b.id, name: b.name, address: b.address, pickupEnabled: b.pickupEnabled, deliveryEnabled: b.deliveryEnabled }))}
+            suggestions={suggestionsFor(storefront)}
           />
         ) : (
           <p className="font-semibold">{storefront.theme.brandName} isn&apos;t taking orders online right now.</p>

@@ -7,6 +7,7 @@ import { AdminShell } from "../../../_components/admin-shell";
 
 const TABS = [
   { key: "branding", label: "Branding", path: "/settings/branding" },
+  { key: "storefront", label: "Storefront", path: "/settings/storefront" },
   { key: "contact", label: "Contact details", path: "/settings/contact" },
   { key: "notifications", label: "Notifications", path: "/settings/notifications" },
 ] as const;

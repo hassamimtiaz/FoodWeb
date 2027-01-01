@@ -4,7 +4,9 @@ import Link from "next/link";
 import { formatMoney } from "@repo/core/money";
 import { BagIcon, MinusIcon, PlusIcon, cn } from "@/components/ui";
 import { brandButton } from "./brand-button";
+import type { PublicItem } from "@repo/core";
 import { removeLine, setQuantity, useCart, useLastOrder, type Cart } from "./cart";
+import { Suggestions } from "./suggestions";
 
 const totals = (cart: Cart) => ({
   count: cart.lines.reduce((n, l) => n + l.quantity, 0),
@@ -43,7 +45,12 @@ export function LastOrderLink({ className }: { className?: string }) {
 }
 
 /** The cart beside the menu on wide screens: lines with quantities, subtotal and checkout. */
-export function CartPanel({ currency, maxQuantity }: { currency: string; maxQuantity: number }) {
+export function CartPanel({ currency, maxQuantity, suggestions }: {
+  currency: string;
+  maxQuantity: number;
+  /** "Complete your order" items (ADR-025), or null for none. */
+  suggestions: { title: string; items: PublicItem[]; images: Record<string, string> } | null;
+}) {
   const cart = useCart();
   const { count, total } = totals(cart);
   return (
@@ -82,6 +89,9 @@ export function CartPanel({ currency, maxQuantity }: { currency: string; maxQuan
               </li>
             ))}
           </ul>
+          {suggestions && (
+            <Suggestions {...suggestions} currency={currency} maxQuantity={maxQuantity} className="border-t border-line px-5 py-4" />
+          )}
           <div className="space-y-3 border-t border-line px-5 py-4">
             <div className="flex justify-between text-sm">
               <span>Subtotal</span>

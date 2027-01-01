@@ -6,6 +6,7 @@ import type { DeploymentRouter } from "../deployments/router";
 import { AppError } from "../errors";
 import type { TenantContext } from "../identity/access";
 import { invalid, nameSchema as name, parse, priceSchema as price, readCatalog as read, UUID, writeCatalog as write, type Db } from "./common";
+import { BADGES, MAX_BADGES, cleanBadges, type Badge } from "./rules";
 import { nextFreeSlug, slugify } from "./slug";
 
 export const MAX_VARIANTS = 20;
@@ -25,11 +26,20 @@ export type AdminMenuEntry = {
   modifierGroups: { id: string; name: string }[];
   /** The item's photo (a ready media asset), or null. Turn into a link with viewUrls. */
   imageAssetId: string | null;
+  /** Shown in the storefront's "Best sellers" (ADR-025). */
+  featured: boolean;
+  badges: Badge[];
 };
-export type AdminCategory = { id: string; name: string; slug: string; published: boolean; items: AdminMenuEntry[] };
+export type AdminCategory = {
+  id: string; name: string; slug: string; published: boolean;
+  /** The category's photo for the storefront tiles, or null. */
+  imageAssetId: string | null;
+  items: AdminMenuEntry[];
+};
 export type CategoryOption = { id: string; name: string };
 
-export type CategoryInput = { name: string; published: boolean };
+/** imageAssetId: a ready menu photo of this business, null to remove it, left out to keep it. */
+export type CategoryInput = { name: string; published: boolean; imageAssetId?: string | null };
 export type VariantInput = { id?: string; name: string; priceDeltaMinor: number; enabled: boolean };
 export type MenuItemInput = {
   categoryId: string;
@@ -43,10 +53,14 @@ export type MenuItemInput = {
   modifierGroupIds: string[];
   /** A ready menu photo of this business (from finishUpload), or null for none. */
   imageAssetId: string | null;
+  /** Left out: not featured, no badges. */
+  featured?: boolean;
+  badges?: Badge[];
 };
 export type MoveDirection = "up" | "down";
 
-const categorySchema = z.object({ name: name(100), published: z.boolean() });
+const photoId = z.string().regex(UUID, "Upload the photo again.").nullable();
+const categorySchema = z.object({ name: name(100), published: z.boolean(), imageAssetId: photoId.optional() });
 
 const itemSchema = z
   .object({
@@ -68,7 +82,13 @@ const itemSchema = z
       .array(z.string().regex(UUID, "Choose an option group."))
       .max(MAX_ITEM_GROUPS, `An item can have at most ${MAX_ITEM_GROUPS} option groups.`)
       .refine((ids) => new Set(ids).size === ids.length, "Each option group can be added once."),
-    imageAssetId: z.string().regex(UUID, "Upload the photo again.").nullable(),
+    imageAssetId: photoId,
+    featured: z.boolean().default(false),
+    badges: z
+      .array(z.enum(BADGES, "Choose a badge from the list."))
+      .max(MAX_BADGES, `Choose at most ${MAX_BADGES} badges.`)
+      .default([])
+      .transform(cleanBadges),
   })
   .superRefine((item, ctx) => {
     const seen = new Set<string>();
@@ -96,14 +116,14 @@ export async function getAdminMenu(router: DeploymentRouter, ctx: TenantContext)
   return read(router, ctx, async (db) => {
     // Explicit tenant filters stay even with RLS: clarity and index use (spec 10.5).
     const categories = await db.query(
-      `select id, name, slug, published from app.categories
+      `select id, name, slug, published, image_asset_id as "imageAssetId" from app.categories
         where tenant_id = $1 and archived_at is null
         order by sort_order, created_at, id`,
       [ctx.tenantId],
     );
     const items = await db.query(
       `select i.id, i.category_id as "categoryId", i.name, i.description, i.base_price_minor as "basePriceMinor",
-              i.published, i.available, i.image_asset_id as "imageAssetId"
+              i.published, i.available, i.image_asset_id as "imageAssetId", i.featured, i.badges
          from app.menu_items i
         where i.tenant_id = $1 and i.archived_at is null
         order by i.sort_order, i.created_at, i.id`,
@@ -120,6 +140,7 @@ export async function getAdminMenu(router: DeploymentRouter, ctx: TenantContext)
       byCategory.get(item.categoryId)?.items.push({
         ...item,
         basePriceMinor: Number(item.basePriceMinor),
+        badges: cleanBadges(item.badges),
         variants: variants.get(item.id) ?? [],
         modifierGroups: groups.get(item.id) ?? [],
       });
@@ -134,7 +155,7 @@ export async function getMenuItem(router: DeploymentRouter, ctx: TenantContext, 
     if (!UUID.test(itemId)) throw itemNotFound();
     const { rows } = await db.query(
       `select id, category_id as "categoryId", name, description, base_price_minor as "basePriceMinor", published, available,
-              image_asset_id as "imageAssetId"
+              image_asset_id as "imageAssetId", featured, badges
          from app.menu_items where tenant_id = $1 and id = $2 and archived_at is null`,
       [ctx.tenantId, itemId],
     );
@@ -145,6 +166,7 @@ export async function getMenuItem(router: DeploymentRouter, ctx: TenantContext, 
     return {
       ...item,
       basePriceMinor: Number(item.basePriceMinor),
+      badges: cleanBadges(item.badges),
       variants: variants.get(itemId) ?? [],
       modifierGroups: groups.get(itemId) ?? [],
     };
@@ -206,29 +228,37 @@ async function groupsOf(db: Db, tenantId: string, itemIds: string[]): Promise<Ma
 export async function createCategory(router: DeploymentRouter, ctx: TenantContext, input: CategoryInput): Promise<{ id: string }> {
   const data = parse(categorySchema, input);
   return write(router, ctx, async (db) => {
+    const imageAssetId = data.imageAssetId ?? null;
+    if (imageAssetId !== null) await checkMenuPhoto(db, ctx.tenantId, imageAssetId);
     const slug = await freeSlug(db, "categories", ctx.tenantId, slugify(data.name, "category"));
     const { rows } = await db.query(
-      `insert into app.categories (tenant_id, name, slug, published, sort_order)
-       values ($1, $2, $3, $4,
+      `insert into app.categories (tenant_id, name, slug, published, image_asset_id, sort_order)
+       values ($1, $2, $3, $4, $5,
                (select coalesce(max(sort_order), 0) + 10 from app.categories where tenant_id = $1))
        returning id`,
-      [ctx.tenantId, data.name, slug, data.published],
+      [ctx.tenantId, data.name, slug, data.published, imageAssetId],
     );
     return { id: rows[0].id };
   });
 }
 
-/** Renames a category or shows/hides it. Its web address stays the same, so links keep working. */
+/**
+ * Renames a category, shows/hides it or changes its photo. Its web address stays the same, so
+ * links keep working.
+ */
 export async function updateCategory(
   router: DeploymentRouter, ctx: TenantContext, categoryId: string, input: CategoryInput,
 ): Promise<void> {
   const data = parse(categorySchema, input);
   return write(router, ctx, async (db) => {
     if (!UUID.test(categoryId)) throw categoryNotFound();
+    if (data.imageAssetId) await checkMenuPhoto(db, ctx.tenantId, data.imageAssetId);
     const { rowCount } = await db.query(
-      `update app.categories set name = $3, published = $4, updated_at = now()
+      `update app.categories
+          set name = $3, published = $4, updated_at = now(),
+              image_asset_id = case when $5 then $6::uuid else image_asset_id end
         where tenant_id = $1 and id = $2 and archived_at is null`,
-      [ctx.tenantId, categoryId, data.name, data.published],
+      [ctx.tenantId, categoryId, data.name, data.published, data.imageAssetId !== undefined, data.imageAssetId ?? null],
     );
     if (rowCount === 0) throw categoryNotFound();
   });
@@ -292,15 +322,7 @@ export async function saveMenuItem(
     if (category.rowCount === 0) {
       throw invalid({ categoryId: "Choose a category." });
     }
-    if (data.imageAssetId !== null) {
-      // Ready assets never change again, so no lock is needed. Another business's asset isn't
-      // visible here (RLS) and the composite FK would refuse it anyway.
-      const photo = await db.query(
-        `select 1 from app.media_assets where tenant_id = $1 and id = $2 and purpose = 'menu' and status = 'ready'`,
-        [ctx.tenantId, data.imageAssetId],
-      );
-      if (photo.rowCount === 0) throw invalid({ imageAssetId: "Upload the photo again." });
-    }
+    if (data.imageAssetId !== null) await checkMenuPhoto(db, ctx.tenantId, data.imageAssetId);
     const description = data.description || null;
     const nextSort = `(select coalesce(max(sort_order), 0) + 10 from app.menu_items where tenant_id = $1 and category_id = $2)`;
 
@@ -309,10 +331,12 @@ export async function saveMenuItem(
       const slug = await freeSlug(db, "menu_items", ctx.tenantId, slugify(data.name, "item"));
       const { rows } = await db.query(
         `insert into app.menu_items
-           (tenant_id, category_id, name, slug, description, base_price_minor, published, available, image_asset_id, sort_order)
-         values ($1, $2, $3, $4, $5, $6, $7, $8, $9, ${nextSort})
+           (tenant_id, category_id, name, slug, description, base_price_minor, published, available, image_asset_id,
+            featured, badges, sort_order)
+         values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, ${nextSort})
          returning id`,
-        [ctx.tenantId, data.categoryId, data.name, slug, description, data.basePriceMinor, data.published, data.available, data.imageAssetId],
+        [ctx.tenantId, data.categoryId, data.name, slug, description, data.basePriceMinor, data.published, data.available, data.imageAssetId,
+         data.featured, data.badges],
       );
       id = rows[0].id;
     } else {
@@ -326,10 +350,11 @@ export async function saveMenuItem(
       await db.query(
         `update app.menu_items
             set category_id = $2, name = $3, description = $4, base_price_minor = $5, published = $6, available = $7,
-                sort_order = case when $8 then ${nextSort} else sort_order end, image_asset_id = $10, updated_at = now()
+                sort_order = case when $8 then ${nextSort} else sort_order end, image_asset_id = $10,
+                featured = $11, badges = $12, updated_at = now()
           where tenant_id = $1 and id = $9`,
         [ctx.tenantId, data.categoryId, data.name, description, data.basePriceMinor, data.published, data.available, moved, itemId,
-         data.imageAssetId],
+         data.imageAssetId, data.featured, data.badges],
       );
       id = itemId;
     }
@@ -338,6 +363,19 @@ export async function saveMenuItem(
     await replaceGroupLinks(db, ctx.tenantId, id, data.modifierGroupIds);
     return { id };
   });
+}
+
+/**
+ * A photo must be a ready menu photo of this business. Ready assets never change again, so no
+ * lock is needed. Another business's asset isn't visible here (RLS) and the composite FK would
+ * refuse it anyway.
+ */
+async function checkMenuPhoto(db: Db, tenantId: string, assetId: string) {
+  const photo = await db.query(
+    `select 1 from app.media_assets where tenant_id = $1 and id = $2 and purpose = 'menu' and status = 'ready'`,
+    [tenantId, assetId],
+  );
+  if (photo.rowCount === 0) throw invalid({ imageAssetId: "Upload the photo again." });
 }
 
 async function replaceVariants(db: Db, tenantId: string, itemId: string, variants: VariantInput[]) {

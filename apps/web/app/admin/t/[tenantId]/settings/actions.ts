@@ -2,7 +2,7 @@
 
 import {
   finishUpload, isAppError, publishBranding, requireTenantAccess, retryDelivery, saveBrandingDraft, saveContactDetails,
-  saveNotificationSettings, startUpload, type TenantContext,
+  saveNotificationSettings, saveStorefrontSettings, startUpload, type TenantContext,
 } from "@repo/core";
 import { mediaDeps, pools } from "@/lib/server/db";
 import { sendNotificationsSoon } from "@/lib/server/outbox";
@@ -17,6 +17,7 @@ export type BrandingFormState = ActionResult & { savedRevision?: number; savedAt
 export type PublishState = ActionResult & { publishedRevision?: number };
 export type ContactFormState = ActionResult & { savedAt?: number };
 export type NotificationsFormState = ActionResult & { savedAt?: number };
+export type StorefrontFormState = ActionResult & { savedAt?: number };
 export type RetryResult = ActionResult & { ok?: true };
 export type LogoUploadStart = ActionResult & { assetId?: string; uploadUrl?: string };
 export type LogoUploadDone = ActionResult & { assetId?: string; url?: string };
@@ -72,6 +73,24 @@ export async function saveContactAction(tenantId: string, _prev: ContactFormStat
       whatsapp: text(form, "whatsapp", 60),
       email: text(form, "email", 300),
       address: text(form, "address", 600),
+      instagram: text(form, "instagram", 600),
+      facebook: text(form, "facebook", 600),
+      tiktok: text(form, "tiktok", 600),
+    });
+    return { savedAt: Date.now() };
+  });
+}
+
+// Storefront settings (ADR-025): offer bar, cart suggestion and home sections.
+export async function saveStorefrontAction(tenantId: string, _prev: StorefrontFormState, form: FormData): Promise<StorefrontFormState> {
+  return asMember<StorefrontFormState>(tenantId, async (ctx) => {
+    await saveStorefrontSettings(pools().router, ctx, {
+      announcementText: text(form, "announcementText", 400),
+      announcementCategoryId: text(form, "announcementCategoryId", 36),
+      suggestionCategoryId: text(form, "suggestionCategoryId", 36),
+      showFeatured: form.get("showFeatured") === "on",
+      showDeals: form.get("showDeals") === "on",
+      showReorder: form.get("showReorder") === "on",
     });
     return { savedAt: Date.now() };
   });

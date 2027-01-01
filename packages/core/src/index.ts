@@ -59,8 +59,11 @@ export {
 export {
   resolveSite, getStorefront, previewStorefront, publicImageUrl, PUBLIC_IMAGE_TTL_SECONDS,
   type Site, type SiteStatus, type Storefront, type PublicBranch, type PublicCategory, type PublicItem,
-  type PublicOptionGroup, type PublicContact,
+  type PublicOptionGroup, type PublicContact, type Merchandising,
 } from "./storefront/storefront";
+export {
+  getStorefrontSettings, saveStorefrontSettings, MAX_ANNOUNCEMENT, type StorefrontSettings, type StorefrontSettingsInput,
+} from "./storefront/settings";
 export {
   listBranches, getBranch, updateBranch, saveBranchHours, addClosure, removeClosure,
   type AdminBranch, type AdminClosure, type BranchSettingsInput, type ClosureInput,

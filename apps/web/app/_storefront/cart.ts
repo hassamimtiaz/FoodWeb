@@ -21,10 +21,16 @@ export type CartLine = {
   unitPriceMinor: number;
 };
 export type Cart = { lines: CartLine[] };
-export type LastOrder = { token: string; orderNumber: number; placedAt: string };
+/** What "Order again" needs to rebuild a line from today's menu. */
+export type OrderedLine = Pick<CartLine, "itemId" | "variantId" | "optionIds" | "quantity">;
+export type LastOrder = { token: string; orderNumber: number; placedAt: string; lines?: OrderedLine[] };
+export type Fulfillment = "pickup" | "delivery";
+/** The customer's last choices, so checkout starts where they left off. */
+export type Preferences = { method: Fulfillment | null; branchId: string | null };
 
 const CART = "cart:v1";
 const LAST_ORDER = "last-order:v1";
+const PREFS = "prefs:v1";
 const CHANGED = "storefront-storage";
 const EMPTY = JSON.stringify({ lines: [] });
 
@@ -62,7 +68,9 @@ function parseCart(raw: string | null): Cart {
   }
 }
 
-const lineKey = (itemId: string, variantId: string | null, optionIds: string[]) => [itemId, variantId ?? "", ...[...optionIds].sort()].join("|");
+/** Same item, size and options -> same key, so they share one cart line. */
+export const lineKey = (itemId: string, variantId: string | null, optionIds: readonly string[]) =>
+  [itemId, variantId ?? "", ...[...optionIds].sort()].join("|");
 
 /** The cart, kept in step across tabs. Empty on the server and before hydration. */
 export function useCart(): Cart {
@@ -75,11 +83,41 @@ export function useLastOrder(): LastOrder | null {
   return useMemo(() => {
     try {
       const v = raw ? JSON.parse(raw) : null;
-      return v && typeof v.token === "string" ? (v as LastOrder) : null;
+      if (!v || typeof v.token !== "string") return null;
+      const lines = Array.isArray(v.lines)
+        ? v.lines.filter((l: OrderedLine) => typeof l?.itemId === "string" && Number.isInteger(l.quantity) && Array.isArray(l.optionIds))
+        : undefined;
+      return { ...(v as LastOrder), lines };
     } catch {
       return null;
     }
   }, [raw]);
+}
+
+const NO_PREFS = JSON.stringify({ method: null, branchId: null });
+export function usePreferences(): Preferences {
+  const raw = useSyncExternalStore(subscribe, () => read(PREFS) ?? NO_PREFS, () => NO_PREFS);
+  return useMemo(() => {
+    try {
+      const v = JSON.parse(raw);
+      return {
+        method: v?.method === "pickup" || v?.method === "delivery" ? v.method : null,
+        branchId: typeof v?.branchId === "string" ? v.branchId : null,
+      };
+    } catch {
+      return { method: null, branchId: null };
+    }
+  }, [raw]);
+}
+
+export function setPreferences(change: Partial<Preferences>) {
+  let current: Partial<Preferences> = {};
+  try {
+    current = JSON.parse(read(PREFS) ?? NO_PREFS);
+  } catch {
+    // start again
+  }
+  write(PREFS, JSON.stringify({ method: null, branchId: null, ...current, ...change }));
 }
 
 function update(change: (cart: Cart) => Cart) {

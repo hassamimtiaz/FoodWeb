@@ -22,7 +22,7 @@ test("a customer sees the published storefront with the menu", async ({ page }) 
   await expect(page.getByRole("heading", { level: 1, name: "Test Pizza" })).toBeVisible();
   await expect(page.getByRole("region", { name: "About Test Pizza" }).getByText("Fake slices", { exact: true })).toBeVisible();
 
-  await expect(page.getByRole("region", { name: "Branches" })).toContainText(/Open now|Closed/);
+  await expect(page.getByRole("region", { name: "Ordering information" })).toContainText(/Open now|Closed/);
   await page.getByRole("navigation", { name: "Menu categories" }).getByRole("link", { name: "Pizza" }).click();
   await expect(page).toHaveURL(/#pizza$/);
 

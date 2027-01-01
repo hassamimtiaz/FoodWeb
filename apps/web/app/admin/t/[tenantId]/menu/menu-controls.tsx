@@ -5,9 +5,10 @@ import { useRouter } from "next/navigation";
 import {
   Alert, ArchiveIcon, Button, CheckboxField, ChevronDownIcon, ChevronUpIcon, Dialog, Field, PencilIcon, PlusIcon, SpinnerIcon,
 } from "@/components/ui";
+import { ImageUploadField, type UploadedImage } from "../../../_components/image-upload-field";
 import {
-  archiveCategoryAction, moveCategoryAction, moveItemAction, saveCategoryAction, setAvailabilityAction,
-  type ActionResult, type CategoryFormState,
+  archiveCategoryAction, finishPhotoUploadAction, moveCategoryAction, moveItemAction, saveCategoryAction, setAvailabilityAction,
+  startPhotoUploadAction, type ActionResult, type CategoryFormState,
 } from "./actions";
 
 /** Runs a quick action, refreshes the page when it worked, and keeps its error to show. */
@@ -36,8 +37,11 @@ function InlineError({ message }: { message: string | null }) {
 type CategoryValues = { id: string; name: string; published: boolean };
 
 /** "Add category" (no category) or an edit button for one category; both open the same dialog. */
-export function CategoryDialogButton({ tenantId, category, primary }: {
-  tenantId: string; category?: CategoryValues; primary?: boolean;
+export function CategoryDialogButton({ tenantId, category, photo = null, primary }: {
+  tenantId: string; category?: CategoryValues;
+  /** The category's current photo with a short-lived view link, or null. */
+  photo?: UploadedImage;
+  primary?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   return (
@@ -51,12 +55,15 @@ export function CategoryDialogButton({ tenantId, category, primary }: {
           <PlusIcon /> Add category
         </Button>
       )}
-      {open && <CategoryDialog tenantId={tenantId} category={category} onClose={() => setOpen(false)} />}
+      {open && <CategoryDialog tenantId={tenantId} category={category} photo={photo} onClose={() => setOpen(false)} />}
     </>
   );
 }
 
-function CategoryDialog({ tenantId, category, onClose }: { tenantId: string; category?: CategoryValues; onClose: () => void }) {
+function CategoryDialog({ tenantId, category, photo, onClose }: {
+  tenantId: string; category?: CategoryValues; photo: UploadedImage; onClose: () => void;
+}) {
+  const [uploading, setUploading] = useState(false);
   const router = useRouter();
   const [state, formAction, pending] = useActionState<CategoryFormState, FormData>(
     saveCategoryAction.bind(null, tenantId, category?.id ?? null), {});
@@ -86,9 +93,22 @@ function CategoryDialog({ tenantId, category, onClose }: { tenantId: string; cat
           defaultChecked={values.published}
           hint="Hidden categories and their items aren't shown to customers."
         />
+        {/* A failed save keeps the chosen photo only when it's the one the dialog opened with. */}
+        <ImageUploadField
+          name="imageAssetId"
+          initial={state.values && state.values.imageAssetId !== photo?.assetId ? null : photo}
+          start={(file) => startPhotoUploadAction(tenantId, file)}
+          finish={(assetId) => finishPhotoUploadAction(tenantId, assetId)}
+          noun="photo"
+          alt="Category photo"
+          hint="Optional. Shown on the storefront's category tiles. You'll crop it to a square."
+          crop={{ shapes: [{ label: "Square", ratio: 1 }], minWidth: 200, minHeight: 200, maxOutput: 1200, format: "jpeg" }}
+          error={state.fields?.imageAssetId}
+          onBusyChange={setUploading}
+        />
         <div className="flex justify-end gap-2 pt-2">
           <Button type="button" variant="ghost" onClick={onClose}>Cancel</Button>
-          <Button type="submit" disabled={pending}>
+          <Button type="submit" disabled={pending || uploading}>
             {pending && <SpinnerIcon />}
             {pending ? "Saving…" : category ? "Save category" : "Add category"}
           </Button>

@@ -8,6 +8,7 @@
 import type pg from "pg";
 import { defaultTheme, themeSchema, type Theme } from "../branding/theme";
 import type { Closure, Slot, Weekday } from "../branches/schedule";
+import { cleanBadges, type Badge } from "../catalog/rules";
 import type { Db } from "../catalog/common";
 import { tenantTransaction } from "../db";
 import type { DeploymentRouter } from "../deployments/router";
@@ -19,7 +20,10 @@ export type SiteStatus = "active" | "onboarding" | "suspended";
 /** A verified storefront host and the business behind it. Server-only: holds the deployment. */
 export type Site = { tenantId: string; slug: string; name: string; status: SiteStatus; deploymentId: string; hostname: string };
 
-export type PublicContact = { phone: string | null; whatsapp: string | null; email: string | null; address: string | null };
+export type PublicContact = {
+  phone: string | null; whatsapp: string | null; email: string | null; address: string | null;
+  instagram: string | null; facebook: string | null; tiktok: string | null;
+};
 export type PublicBranch = {
   id: string;
   name: string;
@@ -46,8 +50,19 @@ export type PublicItem = {
   available: boolean;
   imageAssetId: string | null;
   optionGroups: PublicOptionGroup[];
+  /** Shown in "Best sellers" (ADR-025). */
+  featured: boolean;
+  badges: Badge[];
 };
-export type PublicCategory = { id: string; name: string; slug: string; items: PublicItem[] };
+export type PublicCategory = { id: string; name: string; slug: string; imageAssetId: string | null; items: PublicItem[] };
+/** What the owner chose to promote (Settings -> Storefront; ADR-025). */
+export type Merchandising = {
+  /** The offer bar, and the slug of a public category it links to (or null). */
+  announcement: { text: string; categorySlug: string | null } | null;
+  /** A public category whose items are suggested in the cart, or null. */
+  suggestionCategoryId: string | null;
+  sections: { featured: boolean; deals: boolean; reorder: boolean };
+};
 export type Storefront = {
   theme: Theme;
   logoAssetId: string | null;
@@ -58,6 +73,7 @@ export type Storefront = {
   timeZone: string;
   branches: PublicBranch[];
   menu: PublicCategory[];
+  merchandising: Merchandising;
 };
 
 /** The business behind a storefront host, or null for unknown, inactive or archived ones. */
@@ -78,7 +94,9 @@ const time = (t: string) => t.slice(0, 5);
 
 async function load(db: Db, tenantId: string, name: string, branding: "published" | "draft"): Promise<Storefront> {
   const settings = (await db.query(
-    `select currency, timezone, contact_phone, contact_whatsapp, contact_email, contact_address
+    `select currency, timezone, contact_phone, contact_whatsapp, contact_email, contact_address,
+            social_instagram, social_facebook, social_tiktok, announcement_text, announcement_category_id,
+            suggestion_category_id, show_featured, show_deals, show_reorder
        from app.business_settings where tenant_id = $1`, [tenantId],
   )).rows[0];
   const brand = (await db.query(
@@ -107,11 +125,12 @@ async function load(db: Db, tenantId: string, name: string, branding: "published
 
   // Only what customers may see: published, not archived, in a published category.
   const categories = (await db.query(
-    `select id, name, slug from app.categories
+    `select id, name, slug, image_asset_id from app.categories
       where tenant_id = $1 and published and archived_at is null order by sort_order, name`, [tenantId],
   )).rows;
   const items = (await db.query(
-    `select i.id, i.category_id, i.name, i.description, i.base_price_minor::float8 as price, i.available, i.image_asset_id
+    `select i.id, i.category_id, i.name, i.description, i.base_price_minor::float8 as price, i.available, i.image_asset_id,
+            i.featured, i.badges
        from app.menu_items i
        join app.categories c on c.tenant_id = i.tenant_id and c.id = i.category_id
       where i.tenant_id = $1 and i.published and i.archived_at is null and c.published and c.archived_at is null
@@ -138,6 +157,7 @@ async function load(db: Db, tenantId: string, name: string, branding: "published
 
   const menu: PublicCategory[] = categories.map((c) => ({
     id: c.id, name: c.name, slug: c.slug,
+    imageAssetId: c.image_asset_id && readyImages.has(c.image_asset_id) ? c.image_asset_id : null,
     items: items.filter((i) => i.category_id === c.id).map((i) => ({
       id: i.id,
       name: i.name,
@@ -150,8 +170,12 @@ async function load(db: Db, tenantId: string, name: string, branding: "published
         id: g.id, name: g.name, minSelections: g.min_selections, maxSelections: g.max_selections,
         options: options.filter((o) => o.group_id === g.id).map((o) => ({ id: o.id, name: o.name, priceDeltaMinor: o.delta })),
       })).filter((g) => g.options.length > 0),
+      featured: i.featured,
+      badges: cleanBadges(i.badges),
     })),
   })).filter((c) => c.items.length > 0);
+  // Links only to categories customers can see; otherwise the bar shows without a link.
+  const shownCategory = (id: string | null) => (id ? menu.find((c) => c.id === id) ?? null : null);
 
   return {
     theme: parsed.success ? parsed.data : defaultTheme(name),
@@ -160,6 +184,8 @@ async function load(db: Db, tenantId: string, name: string, branding: "published
     contact: {
       phone: settings?.contact_phone ?? null, whatsapp: settings?.contact_whatsapp ?? null,
       email: settings?.contact_email ?? null, address: settings?.contact_address ?? null,
+      instagram: settings?.social_instagram ?? null, facebook: settings?.social_facebook ?? null,
+      tiktok: settings?.social_tiktok ?? null,
     },
     currency: settings?.currency ?? "PKR",
     timeZone: settings?.timezone ?? "UTC",
@@ -170,6 +196,17 @@ async function load(db: Db, tenantId: string, name: string, branding: "published
       closures: closures.filter((c) => c.branch_id === b.id).map((c) => ({ startsAt: c.starts_at, endsAt: c.ends_at })),
     })),
     menu,
+    merchandising: {
+      announcement: settings?.announcement_text
+        ? { text: settings.announcement_text, categorySlug: shownCategory(settings.announcement_category_id)?.slug ?? null }
+        : null,
+      suggestionCategoryId: shownCategory(settings?.suggestion_category_id ?? null)?.id ?? null,
+      sections: {
+        featured: settings?.show_featured ?? true,
+        deals: settings?.show_deals ?? true,
+        reorder: settings?.show_reorder ?? true,
+      },
+    },
   };
 }
 
@@ -190,7 +227,7 @@ export const PUBLIC_IMAGE_TTL_SECONDS = 600;
 
 /**
  * A short-lived link for an image customers may see on this storefront: the published logo
- * or cover photo, or the photo of an item on the public menu. Anything else (drafts, other businesses' or
+ * or cover photo, or the photo of a category or item on the public menu. Anything else (drafts, other businesses' or
  * hidden items' images) is null.
  */
 export async function publicImageUrl(deps: MediaDeps, site: Site, assetId: string): Promise<string | null> {
@@ -204,7 +241,10 @@ export async function publicImageUrl(deps: MediaDeps, site: Site, assetId: strin
                or exists (select 1 from app.menu_items i
                             join app.categories c on c.tenant_id = i.tenant_id and c.id = i.category_id
                            where i.tenant_id = a.tenant_id and i.image_asset_id = a.id and i.published
-                             and i.archived_at is null and c.published and c.archived_at is null))`,
+                             and i.archived_at is null and c.published and c.archived_at is null)
+               or exists (select 1 from app.categories c
+                           where c.tenant_id = a.tenant_id and c.image_asset_id = a.id
+                             and c.published and c.archived_at is null))`,
       [site.tenantId, assetId],
     )).rows[0]?.storage_key,
   );

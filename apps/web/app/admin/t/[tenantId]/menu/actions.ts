@@ -3,7 +3,7 @@
 import {
   archiveCategory, archiveMenuItem, archiveModifierGroup, createCategory, finishUpload, isAppError, moveCategory, moveMenuItem,
   requireTenantAccess, saveMenuItem, saveModifierGroup, setItemAvailability, startUpload, updateCategory,
-  type ModifierOptionInput, type MoveDirection, type TenantContext, type VariantInput,
+  type MenuItemInput, type ModifierOptionInput, type MoveDirection, type TenantContext, type VariantInput,
 } from "@repo/core";
 import { parseMoney, parseMoneyDelta } from "@repo/core/money";
 import { mediaDeps, pools } from "@/lib/server/db";
@@ -15,7 +15,7 @@ import { getPrincipal } from "@/lib/server/session";
 export type ActionResult = { error?: string };
 export type CategoryFormState = ActionResult & {
   fields?: Readonly<Record<string, string>>;
-  values?: { name: string; published: boolean };
+  values?: { name: string; published: boolean; imageAssetId: string | null };
   done?: boolean;
 };
 export type ItemFormState = ActionResult & { fields?: Readonly<Record<string, string>>; redirectTo?: string };
@@ -47,7 +47,11 @@ const simple = (tenantId: string, work: (ctx: TenantContext) => Promise<void>) =
 export async function saveCategoryAction(
   tenantId: string, categoryId: string | null, _prev: CategoryFormState, form: FormData,
 ): Promise<CategoryFormState> {
-  const values = { name: String(form.get("name") ?? "").slice(0, 200), published: form.get("published") === "on" };
+  const values = {
+    name: String(form.get("name") ?? "").slice(0, 200),
+    published: form.get("published") === "on",
+    imageAssetId: String(form.get("imageAssetId") ?? "").slice(0, 36) || null,
+  };
   return asMember<CategoryFormState>(
     tenantId,
     async (ctx) => {
@@ -104,6 +108,9 @@ export async function saveItemAction(
         variants,
         modifierGroupIds: form.getAll("modifierGroupIds").map((v) => String(v).slice(0, 36)).slice(0, 50),
         imageAssetId: text("imageAssetId", 36) || null,
+        featured: form.get("featured") === "on",
+        // Unknown values are refused by the core with the field's message.
+        badges: form.getAll("badges").slice(0, 10).map((v) => String(v).slice(0, 20)) as MenuItemInput["badges"],
       });
       return { redirectTo: `/t/${tenantId}/menu` };
     },

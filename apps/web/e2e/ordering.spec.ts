@@ -67,8 +67,9 @@ test("a customer orders with a size and options for delivery and follows the ord
 
 test("a price that changed after the quote is shown and must be confirmed again", async ({ page }) => {
   await page.goto(`${DINER}/`);
+  // Nothing to choose, so it goes straight into the cart and the button becomes a stepper.
   await page.getByRole("button", { name: "Add Diner Shake" }).click();
-  await page.getByRole("dialog", { name: "Diner Shake" }).getByRole("button", { name: "Add to cart · Rs 300" }).click();
+  await expect(page.getByRole("group", { name: "Diner Shake in your cart" })).toContainText("1");
   await page.getByRole("link", { name: /^Checkout ·/ }).click();
   const total = page.getByRole("complementary", { name: "Order total" });
   await expect(total).toContainText("TotalRs 300");

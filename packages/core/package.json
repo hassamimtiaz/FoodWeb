@@ -12,7 +12,8 @@
     "./branding-theme": "./src/branding/theme.ts",
     "./hours": "./src/branches/schedule.ts",
     "./order-status": "./src/orders/status.ts",
-    "./inventory-units": "./src/inventory/units.ts"
+    "./inventory-units": "./src/inventory/units.ts",
+    "./storefront-rules": "./src/storefront/rules.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",

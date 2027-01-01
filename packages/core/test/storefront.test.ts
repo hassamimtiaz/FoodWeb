@@ -98,7 +98,7 @@ describe("what customers see", () => {
     ] })]);
     expect(s.branches[0]!.closures).toHaveLength(1);
     expect(s.menu).toEqual([{
-      id: expect.any(String), name: "Pizza", slug: "pizza",
+      id: expect.any(String), name: "Pizza", slug: "pizza", imageAssetId: null,
       items: [{
         id: "00000000-0000-4000-9000-0000000000b1", name: "Margherita", description: null, priceMinor: 1200,
         sizes: [{ id: expect.any(String), name: "Small", priceMinor: 1200 }, { id: expect.any(String), name: "Large", priceMinor: 1700 }],
@@ -106,6 +106,7 @@ describe("what customers see", () => {
         optionGroups: [{ id: expect.any(String), name: "Toppings", minSelections: 0, maxSelections: 3, options: [
           { id: expect.any(String), name: "Olives", priceDeltaMinor: 100 }, { id: expect.any(String), name: "Mushrooms", priceDeltaMinor: 150 },
         ] }],
+        featured: false, badges: [],
       }],
     }]);
   });
@@ -166,7 +167,7 @@ describe("what customers see", () => {
     ] }]);
     expect(s.menu.flatMap((c) => c.items).find((i) => i.name === `Sold out ${tag}`)?.available).toBe(false);
     // Only public fields: nothing about sorting, slugs of items, archiving or internal state.
-    expect(Object.keys(v).sort()).toEqual(["available", "description", "id", "imageAssetId", "name", "optionGroups", "priceMinor", "sizes"]);
+    expect(Object.keys(v).sort()).toEqual(["available", "badges", "description", "featured", "id", "imageAssetId", "name", "optionGroups", "priceMinor", "sizes"]);
   });
 });
 

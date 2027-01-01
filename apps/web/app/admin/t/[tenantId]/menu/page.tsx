@@ -44,7 +44,10 @@ export default async function MenuPage({ params }: PageProps<"/admin/t/[tenantId
     getBusinessSettings(pools().router, ctx),
   ]).catch(handleAppError);
   const canEdit = ctx.permissions.has("menu.manage");
-  const photoIds = categories.flatMap((c) => c.items.flatMap((i) => (i.imageAssetId ? [i.imageAssetId] : [])));
+  const photoIds = categories.flatMap((c) => [
+    ...(c.imageAssetId ? [c.imageAssetId] : []),
+    ...c.items.flatMap((i) => (i.imageAssetId ? [i.imageAssetId] : [])),
+  ]);
   const photos = await viewUrls(mediaDeps(), ctx, photoIds).catch(handleAppError);
 
   const items = categories.flatMap((c) => c.items.map((i) => ({ ...i, categoryPublished: c.published })));
@@ -110,7 +113,12 @@ export default async function MenuPage({ params }: PageProps<"/admin/t/[tenantId
                           tenantId={tenantId} kind="category" id={category.id} name={category.name}
                           first={ci === 0} last={ci === categories.length - 1}
                         />
-                        <CategoryDialogButton tenantId={tenantId} category={category} />
+                        <CategoryDialogButton
+                          tenantId={tenantId}
+                          category={category}
+                          photo={category.imageAssetId && photos.get(category.imageAssetId)
+                            ? { assetId: category.imageAssetId, url: photos.get(category.imageAssetId)! } : null}
+                        />
                         <ArchiveCategoryButton tenantId={tenantId} category={category} itemCount={category.items.length} />
                       </>
                     )
