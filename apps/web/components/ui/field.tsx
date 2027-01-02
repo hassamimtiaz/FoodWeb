@@ -22,20 +22,35 @@ type Common = {
   className?: string;
 };
 
-function Frame({ label, hint, error, aside, className, children }: Common & { children: ReactNode }) {
+/**
+ * Ids that tie a control to its label and to the note under it (error or hint). The label holds
+ * only the label text, so a control's name is just that: the aside (a counter or a link) sits
+ * beside it, and the note is announced as the control's description.
+ */
+function useFieldIds(id: string | undefined, describedBy: string | undefined, hasNote: boolean) {
+  const auto = useId();
+  const controlId = id ?? auto;
+  const noteId = `${controlId}-note`;
+  const described = [describedBy, hasNote ? noteId : null].filter(Boolean).join(" ") || undefined;
+  return { controlId, noteId, control: { id: controlId, "aria-describedby": described } };
+}
+
+function Frame({ label, hint, error, aside, className, controlId, noteId, children }: Common & {
+  controlId: string; noteId: string; children: ReactNode;
+}) {
   return (
-    <label className={cn("block", className)}>
-      <span className="mb-1.5 flex items-baseline justify-between gap-2 text-sm font-medium text-ink">
-        {label}
+    <div className={cn("block", className)}>
+      <div className="mb-1.5 flex items-baseline justify-between gap-2 text-sm">
+        <label htmlFor={controlId} className="font-medium text-ink">{label}</label>
         {aside}
-      </span>
+      </div>
       {children}
       {error ? (
-        <span className="mt-1.5 block text-xs font-medium text-danger">{error}</span>
+        <span id={noteId} className="mt-1.5 block text-xs font-medium text-danger">{error}</span>
       ) : (
-        hint && <span className="mt-1.5 block text-xs text-ink-faint">{hint}</span>
+        hint && <span id={noteId} className="mt-1.5 block text-xs text-ink-faint">{hint}</span>
       )}
-    </label>
+    </div>
   );
 }
 
@@ -44,11 +59,12 @@ function Frame({ label, hint, error, aside, className, children }: Common & { ch
  * fixed text after the value inside the same box (e.g. ".example.com").
  */
 export function Field({
-  label, hint, error, aside, className, suffix, ...input
+  label, hint, error, aside, className, suffix, id, "aria-describedby": describedBy, ...input
 }: Common & InputHTMLAttributes<HTMLInputElement> & { suffix?: ReactNode }) {
-  const invalidProps = error ? { "aria-invalid": true as const } : {};
+  const { controlId, noteId, control } = useFieldIds(id, describedBy, !!(error || hint));
+  const invalidProps = { ...control, ...(error ? { "aria-invalid": true as const } : {}) };
   return (
-    <Frame label={label} hint={hint} error={error} aside={aside} className={className}>
+    <Frame label={label} hint={hint} error={error} aside={aside} className={className} controlId={controlId} noteId={noteId}>
       {suffix ? (
         <span
           className={cn(
@@ -73,12 +89,13 @@ export function Field({
 
 /** Labelled native select: keyboard, screen-reader and mobile pickers work as expected. */
 export function SelectField({
-  label, hint, error, aside, className, children, ...select
+  label, hint, error, aside, className, children, id, "aria-describedby": describedBy, ...select
 }: Common & SelectHTMLAttributes<HTMLSelectElement>) {
+  const { controlId, noteId, control } = useFieldIds(id, describedBy, !!(error || hint));
   return (
-    <Frame label={label} hint={hint} error={error} aside={aside} className={className}>
+    <Frame label={label} hint={hint} error={error} aside={aside} className={className} controlId={controlId} noteId={noteId}>
       <span className="relative block">
-        <select className={selectStyles} {...(error ? { "aria-invalid": true as const } : {})} {...select}>
+        <select className={selectStyles} {...control} {...(error ? { "aria-invalid": true as const } : {})} {...select}>
           {children}
         </select>
         <svg
@@ -100,13 +117,15 @@ export function SelectField({
 
 /** Labelled multi-line text input. */
 export function TextAreaField({
-  label, hint, error, aside, className, ...textarea
+  label, hint, error, aside, className, id, "aria-describedby": describedBy, ...textarea
 }: Common & TextareaHTMLAttributes<HTMLTextAreaElement>) {
+  const { controlId, noteId, control } = useFieldIds(id, describedBy, !!(error || hint));
   return (
-    <Frame label={label} hint={hint} error={error} aside={aside} className={className}>
+    <Frame label={label} hint={hint} error={error} aside={aside} className={className} controlId={controlId} noteId={noteId}>
       <textarea
         className={cn(inputStyles, "h-auto min-h-20 resize-y py-2 leading-relaxed")}
         rows={3}
+        {...control}
         {...(error ? { "aria-invalid": true as const } : {})}
         {...textarea}
       />

@@ -101,13 +101,16 @@ type BranchStatus = {
 };
 
 /** Open/closed in words, in the business's time zone. */
+/** A closing time as customers read it: "midnight" rather than "00:00". */
+const closingTime = (time: string) => (time === "00:00" ? "midnight" : time);
+
 function branchStatus(branch: PublicBranch, timeZone: string, now: Date): BranchStatus {
   if (branch.hours.length === 0) return { text: "Opening hours coming soon", short: "Closed", open: false, next: null };
   const state = openState(branch.hours, branch.closures, now, timeZone);
   if (state.open) {
     return branch.orderingPaused
-      ? { text: `Open until ${state.closes.time} · not taking online orders right now`, short: "Orders paused", open: false, next: null }
-      : { text: `Open now · until ${state.closes.time}`, short: "Open now", open: true, next: null };
+      ? { text: `Open until ${closingTime(state.closes.time)} · not taking online orders right now`, short: "Orders paused", open: false, next: null }
+      : { text: `Open now · until ${closingTime(state.closes.time)}`, short: "Open now", open: true, next: null };
   }
   if (!state.opens) return { text: "Closed", short: "Closed", open: false, next: null };
   const today = localTime(now, timeZone).date;
@@ -117,7 +120,7 @@ function branchStatus(branch: PublicBranch, timeZone: string, now: Date): Branch
 
 const slotsText = (branch: PublicBranch, weekday: number) => {
   const slots = branch.hours.filter((h) => h.weekday === weekday);
-  return slots.length ? slots.map((s) => `${s.opens}–${s.closes}`).join(", ") : "Closed";
+  return slots.length ? slots.map((s) => `${s.opens}–${closingTime(s.closes)}`).join(", ") : "Closed";
 };
 
 const mapsUrl = (address: string) => `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(address)}`;
