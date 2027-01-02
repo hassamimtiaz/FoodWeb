@@ -41,6 +41,8 @@ delete from app.notification_deliveries where tenant_id in (select id from test_
 delete from app.outbox_events where tenant_id in (select id from test_tenants);
 delete from app.orders where tenant_id in (select id from test_tenants);
 delete from app.branch_order_counters where tenant_id in (select id from test_tenants);
+-- Banners point at images, items and categories (ADR-025).
+delete from app.storefront_banners where tenant_id in (select id from test_tenants);
 delete from app.item_modifier_groups where tenant_id in (select id from test_tenants);
 delete from app.modifier_options where tenant_id in (select id from test_tenants);
 delete from app.modifier_groups where tenant_id in (select id from test_tenants);

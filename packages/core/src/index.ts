@@ -59,8 +59,12 @@ export {
 export {
   resolveSite, getStorefront, previewStorefront, publicImageUrl, PUBLIC_IMAGE_TTL_SECONDS,
   type Site, type SiteStatus, type Storefront, type PublicBranch, type PublicCategory, type PublicItem,
-  type PublicOptionGroup, type PublicContact, type Merchandising,
+  type PublicOptionGroup, type PublicContact, type Merchandising, type PublicBanner,
 } from "./storefront/storefront";
+export {
+  listBanners, createBanner, updateBanner, setBannerActive, deleteBanner, moveBanner, MAX_BANNERS,
+  MAX_BANNER_HEADLINE, MAX_BANNER_BODY, MAX_BANNER_BUTTON, type AdminBanner, type BannerInput, type BannerLinkType,
+} from "./storefront/banners";
 export {
   getStorefrontSettings, saveStorefrontSettings, MAX_ANNOUNCEMENT, type StorefrontSettings, type StorefrontSettingsInput,
 } from "./storefront/settings";

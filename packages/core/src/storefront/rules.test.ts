@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { PublicCategory, PublicItem } from "./storefront";
-import { rebuildOrder } from "./rules";
+import { carouselStep, rebuildOrder } from "./rules";
 
 const item = (over: Partial<PublicItem>): PublicItem => ({
   id: "i", name: "Item", description: null, priceMinor: 500, sizes: [], available: true, imageAssetId: null,
@@ -45,5 +45,19 @@ describe("rebuildOrder", () => {
 
   it("caps quantities at the per-line limit", () => {
     expect(rebuildOrder([{ itemId: "burger", variantId: null, optionIds: [], quantity: 50 }], menu, 20)[0]?.quantity).toBe(20);
+  });
+});
+
+describe("carouselStep", () => {
+  it("moves forward and back, wrapping at either end", () => {
+    expect(carouselStep(0, 3, 1)).toBe(1);
+    expect(carouselStep(2, 3, 1)).toBe(0);
+    expect(carouselStep(0, 3, -1)).toBe(2);
+    expect(carouselStep(1, 3, -1)).toBe(0);
+  });
+  it("stays on the only banner, and gives 0 with none", () => {
+    expect(carouselStep(0, 1, 1)).toBe(0);
+    expect(carouselStep(0, 1, -1)).toBe(0);
+    expect(carouselStep(4, 0, 1)).toBe(0);
   });
 });

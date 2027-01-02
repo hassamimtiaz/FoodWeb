@@ -41,3 +41,13 @@ export function rebuildOrder(lines: readonly PastLine[], menu: readonly PublicCa
   }
   return rebuilt;
 }
+
+/** How long each promo banner shows before the carousel moves on (ADR-025). */
+export const BANNER_INTERVAL_MS = 6000;
+
+/** The banner `delta` places from `index`, wrapping round at either end (0 with no banners). */
+export function carouselStep(index: number, count: number, delta: number): number {
+  if (!Number.isInteger(count) || count < 1) return 0;
+  const from = Number.isInteger(index) ? index : 0;
+  return (((from + delta) % count) + count) % count;
+}

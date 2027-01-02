@@ -38,4 +38,22 @@ ideas are taken; no brand's look, wording or assets.
   sections shown). The existing grants already cover the columns.
 - Nothing here changes prices, ordering rules or security: suggestions and "order again" only
   fill the cart; checkout re-checks everything.
-- Promo banners (a carousel with its own table) are the next slice.
+- Promo banners are added in slice 2 (below).
+
+## Slice 2: promo banners
+
+- **New table `app.storefront_banners`** (migration `20270109000100_app_storefront_banners`):
+  a wide photo (a ready *branding* image of the same business, at least 800 pixels across and
+  wider than tall), optional headline (60) and text (120), and an optional button (24) that
+  opens a menu item or jumps to a category. At most one link, and a button only with a link
+  (database checks). Composite foreign keys to `media_assets`, `menu_items` and `categories`;
+  forced RLS on `app.current_tenant_id()`; `app_runtime` may select, insert and delete, and
+  update only the banner's own fields. Deleting is allowed: banners hold no money or history.
+- **At most 5 per business**, checked by the server while holding a lock on the business's
+  settings row, so saves at the same moment can't pass the limit. Order is kept as 0..n-1.
+- **Live when saved**, like the other storefront settings (`branding.manage`, Settings ->
+  Storefront); no draft and no start or end dates yet.
+- **Storefront:** switched-on banners with a ready photo replace the hero as a carousel (every
+  6 seconds; stops on hover, focus, pause or reduced motion). A button whose item or category
+  isn't public is left out; the banner still shows. Customers get photo links only for
+  switched-on banners. No links to outside websites.

@@ -21,7 +21,8 @@ export default async function StorefrontPreviewPage({ params }: PageProps<"/admi
   const ids = [
     storefront.logoAssetId,
     storefront.coverAssetId,
-    ...storefront.menu.flatMap((c) => c.items.map((i) => i.imageAssetId)),
+    ...storefront.menu.flatMap((c) => [c.imageAssetId, ...c.items.map((i) => i.imageAssetId)]),
+    ...storefront.banners.map((b) => b.imageAssetId),
   ].filter((id): id is string => id !== null);
   const urls = await viewUrls(mediaDeps(), ctx, ids).catch(handleAppError);
 

@@ -78,7 +78,7 @@ export function AddToCart({ item, currency, imageUrl, maxQuantity, closedText, c
  * The item's sheet: photo, description, size, options and quantity. A bottom sheet on phones
  * and a centred card on bigger screens, on the native <dialog> (focus stays inside, Esc closes).
  */
-function ItemSheet({ item, currency, imageUrl, maxQuantity, closedText, onClose }: {
+export function ItemSheet({ item, currency, imageUrl, maxQuantity, closedText, onClose }: {
   item: PublicItem; currency: string; imageUrl?: string; maxQuantity: number; closedText: string | null; onClose: () => void;
 }) {
   const ref = useRef<HTMLDialogElement>(null);

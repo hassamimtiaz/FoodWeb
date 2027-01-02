@@ -7,6 +7,7 @@ import { formatMoney } from "@repo/core/money";
 import {
   ArrowRightIcon, ClockIcon, FacebookIcon, InstagramIcon, MailIcon, MapPinIcon, PhoneIcon, TagIcon, TikTokIcon, WhatsAppIcon, cn,
 } from "@/components/ui";
+import { BannerCarousel, type BannerSlide } from "./banner-carousel";
 import { brandButton } from "./brand-button";
 import { CartBar, CartButton, CartPanel, LastOrderLink } from "./cart-panel";
 import type { Fulfillment } from "./cart";
@@ -387,13 +388,37 @@ export function StorefrontView({ storefront, imageUrl, now = new Date(), orderin
     if (id && url) images[id] = url;
   }
   const suggested = storefront.menu.find((c) => c.id === storefront.merchandising.suggestionCategoryId);
+  // Banners whose photo can be shown; an item button carries the item and its category.
+  const slides: BannerSlide[] = storefront.banners.flatMap((b) => {
+    const url = imageUrl(b.imageAssetId);
+    if (!url) return [];
+    if (b.action?.type !== "item") return [{ ...b, url }];
+    const itemId = b.action.itemId;
+    const category = storefront.menu.find((c) => c.items.some((i) => i.id === itemId));
+    return [{ ...b, url, item: category?.items.find((i) => i.id === itemId), itemCategorySlug: category?.slug }];
+  });
   const { announcement } = storefront.merchandising;
 
   return (
     <BrandFrame theme={theme} className="flex min-h-dvh flex-1 flex-col">
       {announcement && <OfferBar announcement={announcement} />}
       <BrandHeader theme={theme} logoUrl={logoUrl} homeHref={homeHref} status={overall} cart={!!ordering} />
-      <Hero storefront={storefront} logoUrl={logoUrl} coverUrl={coverUrl} />
+      {slides.length > 0 ? (
+        <section aria-label={`About ${theme.brandName}`} className="bg-panel text-panel-fg">
+          <h1 className="sr-only">{theme.brandName}</h1>
+          <div className="mx-auto max-w-6xl px-4 pt-4 pb-12 sm:px-6 sm:pt-6 sm:pb-16">
+            <BannerCarousel
+              slides={slides}
+              brandName={theme.brandName}
+              currency={currency}
+              images={images}
+              ordering={ordering ? { maxQuantity: ordering.maxQuantity, closedText } : undefined}
+            />
+          </div>
+        </section>
+      ) : (
+        <Hero storefront={storefront} logoUrl={logoUrl} coverUrl={coverUrl} />
+      )}
       <InfoStrip storefront={storefront} statuses={statuses} now={now} ordering={!!ordering} />
 
       {ordering && closedText && (

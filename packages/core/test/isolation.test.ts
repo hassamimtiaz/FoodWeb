@@ -63,7 +63,7 @@ describe("reads", () => {
                          "branch_hours", "branch_closures", "branch_order_counters", "orders", "order_items",
                          "order_item_modifiers", "order_status_history", "payments", "order_idempotency_keys",
                          "order_tracking_tokens", "outbox_events", "refunds", "notification_deliveries",
-                         "ingredients", "ingredient_stock", "stock_movements"]) {
+                         "ingredients", "ingredient_stock", "stock_movements", "storefront_banners"]) {
       const { rows } = await app.query(`select count(*)::int as n from app.${table}`);
       expect(rows[0].n, table).toBe(0);
     }

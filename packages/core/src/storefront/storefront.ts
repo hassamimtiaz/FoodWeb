@@ -63,6 +63,18 @@ export type Merchandising = {
   suggestionCategoryId: string | null;
   sections: { featured: boolean; deals: boolean; reorder: boolean };
 };
+/** A promo banner in the storefront carousel (ADR-025, slice 2). */
+export type PublicBanner = {
+  id: string;
+  imageAssetId: string;
+  headline: string | null;
+  body: string | null;
+  /** The button and where it goes; null when the banner has no link, or its target isn't public. */
+  action:
+    | { text: string; type: "item"; itemId: string }
+    | { text: string; type: "category"; slug: string }
+    | null;
+};
 export type Storefront = {
   theme: Theme;
   logoAssetId: string | null;
@@ -74,6 +86,8 @@ export type Storefront = {
   branches: PublicBranch[];
   menu: PublicCategory[];
   merchandising: Merchandising;
+  /** Switched-on banners in carousel order; empty shows the hero instead. */
+  banners: PublicBanner[];
 };
 
 /** The business behind a storefront host, or null for unknown, inactive or archived ones. */
@@ -176,6 +190,24 @@ async function load(db: Db, tenantId: string, name: string, branding: "published
   })).filter((c) => c.items.length > 0);
   // Links only to categories customers can see; otherwise the bar shows without a link.
   const shownCategory = (id: string | null) => (id ? menu.find((c) => c.id === id) ?? null : null);
+  const shownItem = (id: string | null) => (id ? menu.some((c) => c.items.some((i) => i.id === id)) : false);
+  const bannerRows = (await db.query(
+    `select id, image_asset_id, headline, body, button_text, link_item_id, link_category_id
+       from app.storefront_banners where tenant_id = $1 and active order by sort_order, created_at`, [tenantId],
+  )).rows;
+  const banners: PublicBanner[] = bannerRows
+    .filter((b) => readyImages.has(b.image_asset_id))
+    .map((b) => {
+      const category = shownCategory(b.link_category_id);
+      const action: PublicBanner["action"] = !b.button_text
+        ? null
+        : b.link_item_id && shownItem(b.link_item_id)
+          ? { text: b.button_text, type: "item", itemId: b.link_item_id }
+          : category
+            ? { text: b.button_text, type: "category", slug: category.slug }
+            : null;
+      return { id: b.id, imageAssetId: b.image_asset_id, headline: b.headline, body: b.body, action };
+    });
 
   return {
     theme: parsed.success ? parsed.data : defaultTheme(name),
@@ -207,6 +239,7 @@ async function load(db: Db, tenantId: string, name: string, branding: "published
         reorder: settings?.show_reorder ?? true,
       },
     },
+    banners,
   };
 }
 
@@ -227,7 +260,7 @@ export const PUBLIC_IMAGE_TTL_SECONDS = 600;
 
 /**
  * A short-lived link for an image customers may see on this storefront: the published logo
- * or cover photo, or the photo of a category or item on the public menu. Anything else (drafts, other businesses' or
+ * or cover photo, a switched-on banner, or the photo of a category or item on the public menu. Anything else (drafts, other businesses' or
  * hidden items' images) is null.
  */
 export async function publicImageUrl(deps: MediaDeps, site: Site, assetId: string): Promise<string | null> {
@@ -244,7 +277,9 @@ export async function publicImageUrl(deps: MediaDeps, site: Site, assetId: strin
                              and i.archived_at is null and c.published and c.archived_at is null)
                or exists (select 1 from app.categories c
                            where c.tenant_id = a.tenant_id and c.image_asset_id = a.id
-                             and c.published and c.archived_at is null))`,
+                             and c.published and c.archived_at is null)
+               or exists (select 1 from app.storefront_banners s
+                           where s.tenant_id = a.tenant_id and s.image_asset_id = a.id and s.active))`,
       [site.tenantId, assetId],
     )).rows[0]?.storage_key,
   );

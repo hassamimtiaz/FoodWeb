@@ -35,7 +35,7 @@ The product name will change: never hardcode a brand in code; brands come from t
    - **ADR-025:** storefront merchandising: `featured` and `badges` (fixed list, at most two)
      on menu items, category photos, and on `business_settings` an offer bar, a cart
      suggestion category, section switches and social links (Settings -> Storefront,
-     `storefront/settings.ts`). One-tap add, pickup/delivery up front and "Order again" are
+     `storefront/settings.ts`); up to 5 promo banners (`app.storefront_banners`, `storefront/banners.ts`). One-tap add, pickup/delivery up front and "Order again" are
      browser-only (`@repo/core/storefront-rules`); checkout still prices on the server.
 
 Never change the data model or a security rule silently. If the spec doesn't fit, write an ADR.
@@ -90,8 +90,9 @@ sheet; cart panel; closed restaurants can be browsed but not added to; tab icon 
 from the logo and cover) and cropping before upload for item photos, logos and cover photos, and the
 fast-food style storefront (ADR-025, slice 1: offer bar, info strip with pickup/delivery and an
 "Hours & locations" dialog, category tiles, Best sellers and Deals shelves, bigger cards with badges,
-one-tap add with a stepper, "Order again", cart suggestions, social links; slice 2, the promo banner
-carousel, comes next), and forgot password on
+one-tap add with a stepper, "Order again", cart suggestions, social links; slice 2: a promo banner
+carousel in place of the hero, up to 5 banners on Settings -> Storefront, `app.storefront_banners`,
+`storefront/banners.ts`), and forgot password on
 both staff hosts (Supabase Auth emails a one-time link back to that host's `/auth/confirm`,
 which opens `/reset-password` with a 15-minute reset cookie; templates in `supabase/templates/`,
 production steps in `docs/runbooks/email-and-auth.md`; local emails land in Mailpit at

@@ -1,6 +1,7 @@
 "use server";
 
 import {
+  createBanner, deleteBanner, moveBanner, setBannerActive, updateBanner, type BannerInput,
   finishUpload, isAppError, publishBranding, requireTenantAccess, retryDelivery, saveBrandingDraft, saveContactDetails,
   saveNotificationSettings, saveStorefrontSettings, startUpload, type TenantContext,
 } from "@repo/core";
@@ -18,6 +19,8 @@ export type PublishState = ActionResult & { publishedRevision?: number };
 export type ContactFormState = ActionResult & { savedAt?: number };
 export type NotificationsFormState = ActionResult & { savedAt?: number };
 export type StorefrontFormState = ActionResult & { savedAt?: number };
+export type BannerFormState = ActionResult & { savedAt?: number };
+export type BannerCommand = "on" | "off" | "up" | "down" | "delete";
 export type RetryResult = ActionResult & { ok?: true };
 export type LogoUploadStart = ActionResult & { assetId?: string; uploadUrl?: string };
 export type LogoUploadDone = ActionResult & { assetId?: string; url?: string };
@@ -93,6 +96,38 @@ export async function saveStorefrontAction(tenantId: string, _prev: StorefrontFo
       showReorder: form.get("showReorder") === "on",
     });
     return { savedAt: Date.now() };
+  });
+}
+
+// Promo banners (ADR-025, slice 2). Uploads use the branding upload actions below.
+export async function saveBannerAction(
+  tenantId: string, bannerId: string | null, _prev: BannerFormState, form: FormData,
+): Promise<BannerFormState> {
+  return asMember<BannerFormState>(tenantId, async (ctx) => {
+    const linkType = text(form, "linkType", 20);
+    const input: BannerInput = {
+      imageAssetId: text(form, "imageAssetId", 36),
+      headline: text(form, "headline", 200),
+      body: text(form, "body", 400),
+      buttonText: text(form, "buttonText", 100),
+      linkType: (linkType === "item" || linkType === "category" ? linkType : "none"),
+      linkId: linkType === "item" ? text(form, "linkItemId", 36) : linkType === "category" ? text(form, "linkCategoryId", 36) : "",
+      active: form.get("active") === "on",
+    };
+    if (bannerId) await updateBanner(pools().router, ctx, String(bannerId).slice(0, 36), input);
+    else await createBanner(pools().router, ctx, input);
+    return { savedAt: Date.now() };
+  });
+}
+
+export async function bannerCommandAction(tenantId: string, bannerId: string, command: BannerCommand): Promise<ActionResult> {
+  return asMember<ActionResult>(tenantId, async (ctx) => {
+    const id = String(bannerId).slice(0, 36);
+    const { router } = pools();
+    if (command === "on" || command === "off") await setBannerActive(router, ctx, id, command === "on");
+    else if (command === "up" || command === "down") await moveBanner(router, ctx, id, command);
+    else if (command === "delete") await deleteBanner(router, ctx, id);
+    return {};
   });
 }
 

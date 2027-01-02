@@ -93,7 +93,8 @@ Corners follow the brand with `rounded-(--brand-radius)`. Storefront icons: `Bag
 `ClockIcon`, `MapPinIcon`, `PhoneIcon`, `ChatIcon`, `SearchIcon`, `MinusIcon`, `ScooterIcon`,
 `ArrowRightIcon`, `RotateIcon`, the badge icons `SparkleIcon`, `StarIcon`, `FlameIcon`, `TagIcon`,
 `LeafIcon`, the outline social icons `InstagramIcon`, `FacebookIcon`, `TikTokIcon`, and
-`WhatsAppIcon` (the filled WhatsApp glyph, still coloured by text colour).
+`WhatsAppIcon` (the filled WhatsApp glyph, still coloured by text colour). The banner carousel uses `PauseIcon` and `PlayIcon`;
+the admin banner list uses `ImageIcon` and `TrashIcon`.
 
 ### Image uploads with cropping
 
